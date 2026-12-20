@@ -15,5 +15,9 @@ if exist ".runtime\v5-venv\Scripts\python.exe" (
   exit /b
 )
 cd ..
+if exist ".venv\Scripts\python.exe" (
+  ".venv\Scripts\python.exe" -X utf8 app\launcher.py %*
+  exit /b
+)
 python -X utf8 app\launcher.py %*
 if errorlevel 1 pause

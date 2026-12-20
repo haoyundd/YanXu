@@ -1,0 +1,2 @@
+# 中文批处理在 Windows 命令行中需要 CRLF，避免检出后双击启动失败。
+*.bat text eol=crlf
