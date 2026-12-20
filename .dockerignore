@@ -1,0 +1,20 @@
+# 只向构建器提供应用代码。原件、数据库、备份和开发机配置不进入构建上下文。
+**
+!app/__init__.py
+!app/server.py
+!app/requirements-lock.txt
+!app/backend/*.py
+!app/backend/agent/*.py
+!app/backend/chat/*.py
+!app/backend/research/*.py
+!app/backend/research/schemas/contract.json
+!app/backend/research/render_word.ps1
+!app/frontend/index.html
+!app/frontend/package.json
+!app/frontend/package-lock.json
+!app/frontend/tsconfig.json
+!app/frontend/vite.config.ts
+!app/frontend/src/*.css
+!app/frontend/src/*.ts
+!app/frontend/src/*.tsx
+!app/frontend/src/mark.svg

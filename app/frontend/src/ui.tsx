@@ -1,7 +1,12 @@
+/// <reference types="vite/client" />
 import {createContext, useContext, useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {AlertCircle, Check, ChevronRight, FileSearch, LoaderCircle, X} from 'lucide-react';
 
+// 界面、下载、上传和事件流共享部署前缀。桌面构建仍从根路径访问。
+export const apiRoot=import.meta.env.BASE_URL+'api';
+export const remoteDesk=import.meta.env.BASE_URL!=='/';
+export const connectionLabel=remoteDesk?'服务器已连接':'本机已连接';
 export type Row = Record<string, any>;
 export type Task = {
   id:string; task_id?:string; run_id?:string|null; thread_id?:string; title:string;
@@ -92,7 +97,7 @@ export async function transfer(url:string,init:RequestInit={}){
   const before=epoch;
   const response=await fetch(url,{...init,headers,credentials:'same-origin',cache:'no-store'});
   if(epoch!==before)throw new Error('账号已切换，请重新操作');
-  if(!url.startsWith('/api/auth/'))checkSession(response.status);
+  if(!url.startsWith(apiRoot+'/auth/'))checkSession(response.status);
   return response;
 }
 
@@ -172,7 +177,7 @@ export const taskLabel=(task:Task)=>task.review_delivered?'已交付 · 审阅�
   task.readonly&&active.has(task.status)?'运行快照':statuses[task.status]??task.status;
 export function StatusBadge({task}:{task:Task}){
   return <span className={'status '+(task.review_delivered?'review-handoff':task.status)}
-    title={task.review_delivered?'Word 审阅稿已交付到本机，正式内容验收尚未通过':undefined}><i/>{taskLabel(task)}</span>;
+    title={task.review_delivered?'Word 审阅稿已交付，正式内容验收尚未通过':undefined}><i/>{taskLabel(task)}</span>;
 }
 
 export function Blank({title,children}:{title:string;children?:ReactNode}){

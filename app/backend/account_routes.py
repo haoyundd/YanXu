@@ -65,7 +65,7 @@ def _cookie(request: Request, *, temporary=False) -> str:
 def _set_cookie(response: Response, request: Request, token: str, *, temporary=False) -> None:
     """浏览器只携带不透明随机值，页面脚本不接触会话凭证。"""
     response.set_cookie(_cookie(request, temporary=temporary), token, httponly=True, samesite="strict",
-                        path="/api", secure=request.url.scheme == "https",
+                        path=request.app.state.api_path, secure=request.url.scheme == "https",
                         max_age=1800 if temporary else SESSION_SECONDS)
 
 
@@ -168,7 +168,7 @@ def account_router(accounts: Accounts, catalog) -> APIRouter:
         check(request, "login", data.name)
         who, secret = accounts.login(data.name, data.password)
         accounts.logout(request.cookies.get(_cookie(request), ""))
-        response.delete_cookie(_cookie(request, temporary=True), path="/api")
+        response.delete_cookie(_cookie(request, temporary=True), path=request.app.state.api_path)
         _set_cookie(response, request, secret)
         return profile(who, secret)
 
@@ -176,7 +176,7 @@ def account_router(accounts: Accounts, catalog) -> APIRouter:
     def logout(request: Request, response: Response):
         """清除当前会话，不改变独立运行的研究任务。"""
         accounts.logout(request.state.session)
-        response.delete_cookie(_cookie(request), path="/api")
+        response.delete_cookie(_cookie(request), path=request.app.state.api_path)
         return {"ok": True}
 
     @router.post("/auth/activate")
@@ -195,7 +195,7 @@ def account_router(accounts: Accounts, catalog) -> APIRouter:
         check(request, "password", who.id)
         code = accounts.change(who, data.current, data.new)
         if data.new is not None:
-            response.delete_cookie(_cookie(request), path="/api")
+            response.delete_cookie(_cookie(request), path=request.app.state.api_path)
         return {"recovery": code, "login_required": data.new is not None}
 
     @router.get("/admin/users")

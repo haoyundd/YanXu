@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {ArrowLeft, ArrowRight, BookOpen, CheckCheck, ChevronDown, FileCheck2, GitFork, Grid3X3, Maximize, Minimize, Network, RefreshCw, Search, X} from 'lucide-react';
-import {Blank, Mark, Modal, StatusBadge, Wait, active, hasDelivery, taskLabel, time, useData} from './ui';
+import {apiRoot, Blank, Mark, Modal, StatusBadge, Wait, active, hasDelivery, taskLabel, time, useData} from './ui';
 import type {Global, Graph, Overview, Row, Task} from './ui';
 import {buildIndex, claimsForFinding, sameSnapshot} from './briefing';
 import type {Passage, SectionProps, Step} from './briefing';
@@ -58,7 +58,7 @@ function BriefGraph({d,root,body,review,index,step,node,go,refresh,open}:Section
 
 // 手动刷新快照，避免现场讲解时任务更新导致页面跳动。被更换的任务不会继承上一个任务的正文或弹窗。
 export function Briefing({route,go,exit,tasks}:Props){
-  const id=route.id!,root='/api/workspace/'+id;
+  const id=route.id!,root=apiRoot+'/workspace/'+id;
   const [epoch,reload]=useState(0);
   const [chooser,choose]=useState(false);
   const [passage,open]=useState<Passage>();

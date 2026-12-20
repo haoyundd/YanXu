@@ -1,0 +1,10 @@
+# 运行文件仅留在部署目录，避免个人数据、模型密钥与备份混入代码版本。
+/data/
+/secrets/
+/backup/
+/ops/
+/manifest.json
+.env
+.env.*
+*.tar
+*.tar.gz

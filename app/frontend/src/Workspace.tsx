@@ -3,7 +3,7 @@ import type {CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {MessagesSquare, PanelRightClose, X} from 'lucide-react';
 import {StudyLinks} from './Console';
-import {Desk, Wait, active, api, downloadUrl, remember, send, shortName, useData, usePreference} from './ui';
+import {apiRoot, Desk, Wait, active, api, downloadUrl, remember, send, shortName, useData, usePreference} from './ui';
 import type {DeskContext, Detail, Global, Graph, Overview, Page, Pane, Pinpoint, Row, Target, TraceEvent} from './ui';
 import {ResearchOverview} from './Overview';
 import {Reader} from './Reader';
@@ -50,7 +50,7 @@ export function Workspace(props:Props){
   const id=route.id!;
   const page=route.page as Page;
   const version=route.version;
-  const root='/api/workspace/'+id,taskApi='/api/tasks/'+id;
+  const root=apiRoot+'/workspace/'+id,taskApi=apiRoot+'/tasks/'+id;
   const [epoch,bump]=useState(0);
   const [busy,wait]=useState('');
   // 图谱优先留出完整画布。核对原文时可单独打开助手，不会改动其他页面的面板偏好。

@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {Presentation} from 'lucide-react';
 import {Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, BarChart3, BookOpen, ChevronRight, ClipboardList, Files, GitFork, History, Library, Pin, PinOff, Plus, Search, ShieldCheck} from 'lucide-react';
-import {Blank, Mark, StatusBadge, active, downloadUrl, format, hasDelivery, remembered, stages, time, useData, usePreference} from './ui';
+import {apiRoot, remoteDesk, Blank, Mark, StatusBadge, active, downloadUrl, format, hasDelivery, remembered, stages, time, useData, usePreference} from './ui';
 import type {Global, Overview, Page, Task} from './ui';
 import {phaseNames} from './Run';
 import type {PhaseUsage} from './Run';
@@ -20,7 +20,7 @@ function Meter({label,value,total}:{label:string;value?:number;total?:number}){
 // 仅把当前研究已收到的阶段回执画成图。切换单位时，坐标和数值同步变化。
 function UsageWindow({task,tick}:{task:Task;tick:number}){
   const [unit,set]=useState<'calls'|'tokens'>('tokens');
-  const {data,error}=useData<{phase_usage:PhaseUsage[]}>('/api/workspace/'+task.id+'/trace/usage',task.readonly?0:tick);
+  const {data,error}=useData<{phase_usage:PhaseUsage[]}>(apiRoot+'/workspace/'+task.id+'/trace/usage',task.readonly?0:tick);
   const rows=data?.phase_usage??[];
   const groups=[...new Set(rows.map(row=>row.phase))].map(phase=>{
     const group=rows.filter(row=>row.phase===phase);
@@ -59,7 +59,7 @@ function Summary({task,go,d,error,tasks}:SummaryProps){
       <section className="window status-window">
         <div className="window-head"><h2>工作状态</h2><b>STATUS</b></div>
         <div className="status-screen inset"><strong>{running?'运行中':'就绪'}</strong><b>{running} 项执行中</b></div>
-        <div className="status-lights"><span><i/>本机 {local.length}</span><span><i/>只读 {tasks.length-local.length}</span></div>
+        <div className="status-lights"><span><i/>{remoteDesk?'当前':'本机'} {local.length}</span><span><i/>只读 {tasks.length-local.length}</span></div>
       </section>
       <section className="window keys-window">
         <div className="window-head"><h2>研究工具</h2><b>TOOLS</b></div>
@@ -83,7 +83,7 @@ function Summary({task,go,d,error,tasks}:SummaryProps){
       <div className="inset"><Activity size={17}/><b>最近记录</b>
         <span title={d?.last_event?.message}>{d?.last_event?.message||stages[task.stage]||'暂无运行记录'}</span>
         <time>{time(d?.last_event?.time||task.updated_at)}</time></div>
-      {d?.delivery.delivery_kind&&<a className="button" href={downloadUrl('/api/workspace/'+task.id,d)} download><ArrowDownToLine size={15}/>{d.delivery.delivered?'下载 Word':'下载审阅稿'}</a>}
+      {d?.delivery.delivery_kind&&<a className="button" href={downloadUrl(apiRoot+'/workspace/'+task.id,d)} download><ArrowDownToLine size={15}/>{d.delivery.delivered?'下载 Word':'下载审阅稿'}</a>}
       <button className="icon" aria-label="查看最近运行记录" title="查看最近运行记录" onClick={()=>open('events')}><ArrowUpRight size={18}/></button>
     </div>
   </>;
@@ -119,7 +119,7 @@ export function Home({tasks,visited,unavailable,tick,go,create,route}:Global&{ta
     sort==='recent'?visited.indexOf(a)-visited.indexOf(b):b.updated_at.localeCompare(a.updated_at)));
   const categories=[['all','全部'],['attention','待处理'],['completed','已交付']];
   const recent=visited[0];
-  const {data:d,error}=useData<Overview>(!archive&&recent?'/api/workspace/'+recent.id:undefined,recent?.readonly?0:tick);
+  const {data:d,error}=useData<Overview>(!archive&&recent?apiRoot+'/workspace/'+recent.id:undefined,recent?.readonly?0:tick);
   return <div className="scroll"><div className={'home page-width'+(archive?' archive':'')}>
     <div className="desk-heading">
       <h1>{archive?'历史档案':'研究工作台'}</h1>
@@ -136,7 +136,7 @@ export function Home({tasks,visited,unavailable,tick,go,create,route}:Global&{ta
           {!archive?<div className="home-counters tabs-mini">{categories.map(([key,label])=>
             <button key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label} {tasks.filter(t=>accepts(t,key)).length}</button>)}</div>:<>
             <label className="search-bar"><Search size={15}/><input aria-label="搜索全部研究" placeholder="搜索标题或档案来源" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-        <select aria-label="按来源筛选" value={origin} onChange={e=>setOrigin(e.target.value)}><option value="all">所有来源</option><option value="workspace">本机工作台</option><option value="archive">评测档案</option><option value="legacy">旧版档案</option></select>
+        <select aria-label="按来源筛选" value={origin} onChange={e=>setOrigin(e.target.value)}><option value="all">所有来源</option><option value="workspace">{remoteDesk?'当前工作台':'本机工作台'}</option><option value="archive">评测档案</option><option value="legacy">旧版档案</option></select>
         <select value={filter} onChange={e=>setFilter(e.target.value)} aria-label="按状态筛选">{filters.map(([id,label])=><option value={id} key={id}>{label}</option>)}</select>
         <select value={sort} onChange={e=>setSort(e.target.value)} aria-label="排序"><option value="new">最近更新</option><option value="old">最早更新</option><option value="recent">最近访问</option><option value="name">标题顺序</option></select></>}
         </div>

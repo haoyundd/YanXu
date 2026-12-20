@@ -1,4 +1,4 @@
-"""只监听本机的科研综述 API 与前端静态资源服务。"""
+"""科研工作台的 API 与前端静态资源服务，默认仅允许本机访问。"""
 
 from __future__ import annotations
 
@@ -95,7 +95,8 @@ def validate_file(path: Path) -> None:
 
 
 def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClient, *,
-               skill_version: int = 5, model_factory=None, archive_roots=None, chat_model_factory=None) -> FastAPI:
+               skill_version: int = 5, model_factory=None, archive_roots=None, chat_model_factory=None,
+               worker_concurrency: int = 2, server_origin: str | None = None, url_prefix: str = "") -> FastAPI:
     """创建可测试的应用实例，不在导入模块时启动后台任务。"""
     v5 = skill_version == 5
     if v5:
@@ -108,7 +109,7 @@ def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClien
         store.accounts = Accounts(store)
         bridge = ResearchService(store)
         runner = ResearchRunner(store, bridge, **({"model_factory": model_factory} if model_factory else {}))
-        worker = PersistentWorker(store, runner.execute)
+        worker = PersistentWorker(store, runner.execute, concurrency=worker_concurrency)
     else:
         store = Store(data_root)
         bridge = SkillBridge(store)
@@ -134,6 +135,8 @@ def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClien
     application = FastAPI(title="研序科研综述工作台", version=version, lifespan=lifespan,
                           docs_url=None, redoc_url=None, openapi_url=None)
     application.state.store, application.state.bridge, application.state.runner = store, bridge, runner
+    # Nginx 仅在转发时去掉子路径，浏览器端链接和会话范围仍需带完整前缀。
+    application.state.api_path = url_prefix + "/api"
     application.state.research = bridge if v5 else None
     if v5:
         from .archives import Catalog, default_archives
@@ -158,12 +161,17 @@ def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClien
     @application.middleware("http")
     async def local_boundary(request: Request, call_next):
         """校验 Host 与浏览器来源，防止恶意网页借本地服务使用凭据。"""
-        host = request.headers.get("host", "").split(":")[0]
-        if host not in {"127.0.0.1", "localhost", "testserver"}:
-            return JSONResponse({"detail": "仅允许本机访问"}, status_code=403)
-        # 回环监听仍可能被其他网页访问，因此同时检查 Host 与浏览器 Origin，约束本地凭据使用边界。
         origin = request.headers.get("origin")
-        if origin:
+        if server_origin:
+            # 容器只接受部署时固定的浏览器地址，不能由客户端的转发头决定域名或协议。
+            scheme, _, authority = server_origin.partition("://")
+            if (request.headers.getlist("host") != [authority] or
+                    request.headers.getlist("origin") not in ([], [server_origin])):
+                return JSONResponse({"detail": "访问地址或请求来源不受信任"}, status_code=403)
+            request.scope["scheme"] = scheme
+        elif request.headers.get("host", "").split(":")[0] not in {"127.0.0.1", "localhost", "testserver"}:
+            return JSONResponse({"detail": "仅允许本机访问"}, status_code=403)
+        elif origin:
             from urllib.parse import urlparse
             try:
                 parsed = urlparse(origin)
@@ -431,11 +439,11 @@ def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClien
             review = not gate["content_passed"] or any(item["code"] == "serial_review" for item in gate.get("warnings", []))
             result = bridge.export_word(run_id, review)
             return {"ok": result.get("readback", {}).get("passed"), "kind": result.get("delivery_kind"),
-                    "download_url": f"/api/tasks/{run_id}/download", "layout_verified": result.get("layout_verified", False)}
+                    "download_url": f"{url_prefix}/api/tasks/{run_id}/download", "layout_verified": result.get("layout_verified", False)}
         gate = bridge.invoke("check", run_id)
         result = bridge.invoke("export" if gate["passed"] else "export-review", run_id)
         atomic_json(store.run_dir(run_id) / "delivery.json", result)
-        return {"ok": result["passed"], "kind": result["delivery_kind"], "download_url": f"/api/tasks/{run_id}/download",
+        return {"ok": result["passed"], "kind": result["delivery_kind"], "download_url": f"{url_prefix}/api/tasks/{run_id}/download",
                 "verification": result["word_readback"], "layout_verified": False}
 
     @application.get("/api/tasks/{run_id}/download")

@@ -307,7 +307,7 @@ export function Chat(){
             <button className="primary icon" title="发送" aria-label="发送提问" disabled={!draft.trim()||loading} onClick={()=>void submit(draft)}><ArrowUp size={17}/></button>}
         </div>
       </div>
-      {model&&<p className="cost-notice">发送即允许 DeepSeek 解读本轮问题、相关正文摘录、至多 4 处材料和最近 2 条同版模型消息，可能计费。快捷问题仍走本机。</p>}
+      {model&&<p className="cost-notice">发送即允许 DeepSeek 解读本轮问题、相关正文摘录、至多 4 处材料和最近 2 条同版模型消息，可能计费。快捷问题不调用模型。</p>}
       {usage&&<details className="chat-usage"><summary>对话用量 {usage.calls} 次 · {format(usage.tokens)} Token</summary>
         <p>模型解读与研究共用个人额度，本地查证不扣额度。{usage.unsettled?'另有 '+usage.unsettled+' 次未结算，暂留 '+format(usage.reserved)+' Token。':''}</p></details>}
     </div>

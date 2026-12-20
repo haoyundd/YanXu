@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {Activity, Archive, BookOpen, ClipboardList, Files, FileText, GitFork, History, House, Maximize, Menu, Minimize, PanelLeftClose, Plus, RefreshCw, Search, Settings, ShieldCheck, X} from 'lucide-react';
-import {Mark, StatusBadge, time} from './ui';
+import {connectionLabel, Mark, StatusBadge, time} from './ui';
 import type {Destination, Global, Page, Task} from './ui';
 import {UserRound} from 'lucide-react';
 import {useAccount} from './Accounts';
@@ -108,7 +108,7 @@ export function Console({route,go,refresh,create,notify,selected,visited,expande
         <div className="system-tabs">{locations.map(navButton)}</div>
         <div className="machine">{location.host}</div>
         <div className="push"/>
-        <div className="connection"><i className={offline?'offline':connected?'':'starting'}/>{offline?'连接异常':connected?'本机已连接':'连接中'}</div>
+        <div className="connection"><i className={offline?'offline':connected?'':'starting'}/>{offline?'连接异常':connected?connectionLabel:'连接中'}</div>
         <button className="icon" title="刷新记录" aria-label="刷新记录" onClick={refresh}><RefreshCw size={15}/></button>
         {document.fullscreenEnabled&&<button className="icon" onClick={enter} aria-label={full?'退出工作台全屏':'工作台全屏'} title={full?'退出工作台全屏':'工作台全屏'}>{full?<Minimize size={15}/>:<Maximize size={15}/>}</button>}
       </div>

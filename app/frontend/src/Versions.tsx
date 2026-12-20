@@ -33,7 +33,7 @@ export function Delivery({close}:{close:()=>void}){
       {w.delivery_kind!=='review'&&w.layout_verified&&<p>{w.final_acceptance?'最终版面验收已通过':'版面检查已登记'}</p>}
       {t.readonly?<p className="notice">这是历史档案，不能重新导出、渲染或提交人工确认。</p>:<>
         {w.delivery_kind==='review'&&<p className="notice">版面核验不会改变审阅结论。正式交付仍需通过科研内容检查。</p>}
-        {canVerify&&w.delivery_kind&&!layout&&<button disabled={!!busy} onClick={()=>void run('layout/render')}>{busy?'正在本机渲染…':'渲染版面 PDF'}</button>}
+        {canVerify&&w.delivery_kind&&!layout&&<button disabled={!!busy} onClick={()=>void run('layout/render')}>{busy?'正在渲染…':'渲染版面 PDF'}</button>}
         {!w.delivery_kind&&!active.has(t.status)&&<button disabled={!!busy} onClick={()=>void run('export')}>导出当前稿件</button>}
         {layout&&<>
           <a href={pdf} className="button" target="_blank" rel="noreferrer">完整 PDF · {layout.pages} 页<ExternalLink size={13}/></a>

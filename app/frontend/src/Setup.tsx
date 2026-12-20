@@ -1,6 +1,6 @@
 import {useRef, useState} from 'react';
 import {ArrowLeft, ArrowRight, Check, FileText, FolderOpen, LoaderCircle, UploadCloud, X} from 'lucide-react';
-import {Modal, format, csrfToken, checkSession} from './ui';
+import {apiRoot, remoteDesk, Modal, format, csrfToken, checkSession} from './ui';
 import type {Global, Row, Task} from './ui';
 
 const templates=[
@@ -22,7 +22,7 @@ export function Budget({settings}: {settings:Row|null}){
 function upload(form:FormData,update:(percentage:number)=>void){
   return new Promise<Task>((resolve,reject)=>{
     const xhr=new XMLHttpRequest();
-    xhr.open('POST','/api/tasks');
+    xhr.open('POST',apiRoot+'/tasks');
     const token=csrfToken();
     xhr.setRequestHeader('X-Yanxu-CSRF',token);
     xhr.responseType='json';
@@ -118,7 +118,7 @@ export function CreateResearch({go,settings,refresh,close}:Global&{close:()=>voi
           {!available&&<p className="problem">当前没有可用额度，请联系管理员追加。</p>}
           <Budget settings={settings&&{...settings,max_tokens:Number(budget)}}/>
           <p>研究规划 → 取证 → 写作 → 独立审阅 → 修订与交付</p>
-          <div className="notice">这一步只创建任务并在本机解析原件。可先浏览材料、询问研序助手，再确认启动研究。</div>
+          <div className="notice">这一步只创建任务并在{remoteDesk?'服务器':'本机'}解析原件。可先浏览材料、询问研序助手，再确认启动研究。</div>
         </div>}
         {(error||problem)&&<p role="alert" className="problem">{error||problem}</p>}
         {busy!==null&&<div role="status"><progress max={100} value={busy}/>{busy===100?'上传完成，正在解析…':'上传中 '+busy+'%'}</div>}

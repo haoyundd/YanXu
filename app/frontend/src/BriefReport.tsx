@@ -94,7 +94,7 @@ export function BriefReport(props:SectionProps&{example?:Task;switchTask:(t:Task
           {entries.map(([label,state,passed])=><div className="receipt-state" key={label}>
             {passed?<CheckCircle2 size={19}/>:<CircleDashed size={19}/>}<b>{label}</b><span>{state}</span>
           </div>)}
-          {review&&<p>{task.review_delivered?'Word 审阅稿已交付到本机，尚未通过正式内容验收。':'审阅稿可供核对，尚未正式交付。'}</p>}
+          {review&&<p>{task.review_delivered?'Word 审阅稿已交付，尚未通过正式内容验收。':'审阅稿可供核对，尚未正式交付。'}</p>}
           {delivered&&!w.layout_verified&&<p>Word 已交付，版面核验单独记录。</p>}
           {word?.docx_sha256&&<details><summary>Word 文件摘要 · SHA-256</summary><code>{word.docx_sha256}</code></details>}
           {w.delivery_kind&&<a className="button primary" href={downloadUrl(root,d)} download>

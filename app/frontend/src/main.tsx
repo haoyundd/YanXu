@@ -1,7 +1,7 @@
 import {StrictMode, useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {CircleCheck,X} from 'lucide-react';
-import {Wait, active, refreshQuota, remember, remembered, useData, usePreference} from './ui';
+import {apiRoot, Wait, active, refreshQuota, remember, remembered, useData, usePreference} from './ui';
 import {Console} from './Console';
 import type {Destination, Global, Page, Task} from './ui';
 import {Home} from './Home';
@@ -58,8 +58,8 @@ function App(){
   const [reload,bump]=useState(0);
   const [poll,refreshList]=useState(0);
   const [focus,setFocus]=useState(false);
-  const {data,error,retry}=useData<{tasks:Task[];unavailable:number}>('/api/workspace?refresh=true',reload+':'+poll);
-  const config=useData(route.page==='brief'?undefined:'/api/settings',reload);
+  const {data,error,retry}=useData<{tasks:Task[];unavailable:number}>(apiRoot+'/workspace?refresh=true',reload+':'+poll);
+  const config=useData(route.page==='brief'?undefined:apiRoot+'/settings',reload);
   const tasks=data?.tasks??[];
   const running=tasks.some(t=>!t.readonly&&active.has(t.status));
   const refresh=()=>{bump(v=>v+1);refreshQuota();};

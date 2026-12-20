@@ -1,7 +1,7 @@
 import {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
 import type {FormEvent, ReactNode} from 'react';
 import {ArrowLeft, ArrowRight, BadgeCheck, Check, CircleUserRound, Copy, Eye, EyeOff, KeyRound, LockKeyhole, LogOut, RefreshCw, ShieldCheck, UserRound, UserRoundPlus, UsersRound, Wallet} from 'lucide-react';
-import {Mark, Modal, Panel, Wait, api, bindSession, format, send, time, useData} from './ui';
+import {apiRoot, connectionLabel, Mark, Modal, Panel, Wait, api, bindSession, format, send, time, useData} from './ui';
 import type {Global, Row} from './ui';
 
 type User={id:string;name:string;role:'admin'|'researcher'};
@@ -21,7 +21,7 @@ export function useAccount(){
 let checking:Promise<Session>|undefined;
 function readSession(){
   if(checking)return checking;
-  const pending=api<Session>('/api/auth/session').finally(()=>{if(checking===pending)checking=undefined;});
+  const pending=api<Session>(apiRoot+'/auth/session').finally(()=>{if(checking===pending)checking=undefined;});
   return checking=pending;
 }
 function home(){
@@ -49,7 +49,7 @@ export function AccountGate({children}:{children:ReactNode}){
       if(current.current&&!next.user)tell('登录已失效，请重新登录。');
       apply(next);
     }catch{
-      if(at===generation.current&&!current.current)fail('无法连接研序，请确认本机服务已启动。');
+      if(at===generation.current&&!current.current)fail('无法连接研序，请检查工作台服务和网络连接。');
     }
   },[apply]);
   const clear=useCallback(()=>{
@@ -79,7 +79,7 @@ export function AccountGate({children}:{children:ReactNode}){
   },[refresh,clear]);
   function authenticated(s:Session){generation.current++;checking=undefined;apply(s);tell('');channel.current?.postMessage('changed');}
   async function logout(){
-    try{await api('/api/auth/logout',send('POST'));}
+    try{await api(apiRoot+'/auth/logout',send('POST'));}
     catch(e){await refresh();throw e;}
     clear();tell('已退出当前账号。');channel.current?.postMessage('changed');await refresh();
   }
@@ -87,7 +87,7 @@ export function AccountGate({children}:{children:ReactNode}){
     save(values);clear();channel.current?.postMessage('changed');void refresh();
   }
   if(saved)return <EntryFrame><CodeList codes={saved} done={()=>{save(undefined);tell('请用账号和密码登录。');void refresh();}}/></EntryFrame>;
-  if(!state)return <div className="account-load"><Wait label="正在连接本机工作台" error={error} retry={()=>void refresh()}/></div>;
+  if(!state)return <div className="account-load"><Wait label="正在连接研究工作台" error={error} retry={()=>void refresh()}/></div>;
   if(!state.user)return <SignIn initialized={state.initialized} enter={authenticated} codes={codes} notice={notice}/>;
   const admin=state.user.role==='admin';
   return <Current.Provider key={state.user.id} value={{user:state.user,quota:state.quota,logout,refresh,showCodes:codes}}>
@@ -136,7 +136,7 @@ function BrandLine(){
 }
 function EntryFrame({children,wide=false}:{children:ReactNode;wide?:boolean}){
   return <main className="entry-page">
-    <header><BrandLine/><span className="connection"><i/>本机已连接</span></header>
+    <header><BrandLine/><span className="connection"><i/>{connectionLabel}</span></header>
     <div className="entry-space">
       <section className={'entry-window'+(wide?' wide-entry':'')}>
         <div className="entry-cap"><span><LockKeyhole size={14}/>科研工作台</span><i/><b aria-hidden="true"/></div>
@@ -202,8 +202,8 @@ function SignIn({initialized,enter,codes,notice}:{initialized:boolean;enter:(s:S
       if(fresh.user){enter(fresh);return;}
       bindSession('',fresh.csrf);
       if(fresh.initialized!==initialized){window.dispatchEvent(new Event('yanxu-session'));return;}
-      if(mode==='login'){enter(await api<Session>('/api/auth/login',send('POST',data)));return;}
-      const result=await api('/api/auth/'+mode,send('POST',data));
+      if(mode==='login'){enter(await api<Session>(apiRoot+'/auth/login',send('POST',data)));return;}
+      const result=await api(apiRoot+'/auth/'+mode,send('POST',data));
       codes(mode==='setup'?[[data.admin+' · 管理员',result.admin_recovery],[data.personal+' · 研究账号',result.personal_recovery]]:[[data.name,result.recovery]]);
     }catch(err){fail((err as Error).message);}
     finally{wait(false);}
@@ -254,7 +254,7 @@ function SecurityMenu(){
     if(action==='password'&&body.new!==body.confirm){fail('两次密码不一致');return;}
     delete body.confirm;wait(true);fail('');
     try{
-      const result=await api('/api/auth/password',send('POST',body));
+      const result=await api(apiRoot+'/auth/password',send('POST',body));
       if(result.login_required){
         // 先交付新恢复码，再重新进入登录页。服务端已撤销全部旧会话。
         showCodes([[user.name,result.recovery]]);
@@ -298,7 +298,7 @@ export function PersonalCenter({settings}:Global){
     </Panel>
     <Panel title="研究服务" icon={<BadgeCheck size={17}/>} extra={<span className="tag">{settings?.configured?'已配置':'待配置'}</span>}>
       <div className="balance-body"><p>平台模型　<b>{settings?.model||'DeepSeek'}</b></p>
-        {!settings?.configured&&<p className="notice">平台暂未配置模型。请联系本机维护者，当前仍可阅读报告和查证原文。</p>}
+        {!settings?.configured&&<p className="notice">平台暂未配置模型。请联系平台维护者，当前仍可阅读报告和查证原文。</p>}
         <p>个人额度跨月保留，需要追加时请联系管理员。追加后，请在对应研究的概览页手动继续。</p>
       </div>
     </Panel>
@@ -312,7 +312,7 @@ function Admin(){
   const [action,set]=useState<Action>(),[busy,wait]=useState(false),[error,fail]=useState(''),[amount,change]=useState('');
   const [invite,issued]=useState<Codes>(),[notice,tell]=useState('');
   const operation=useRef('');
-  const {data,error:loadError,retry}=useData<{users:Member[]}>('/api/admin/users',tick);
+  const {data,error:loadError,retry}=useData<{users:Member[]}>(apiRoot+'/admin/users',tick);
   const users=data?.users||[];
   const filtered=users.filter(m=>m.name.toLowerCase().includes(filter.trim().toLowerCase()));
   function open(next?:Action){
@@ -323,7 +323,7 @@ function Admin(){
     e.preventDefault();if(!action||busy)return;
     const form=new FormData(e.currentTarget);
     const name=action.kind==='invite'?String(form.get('name')).trim():action.member.name;
-    const path='/api/admin/users'+(action.kind==='invite'?'':'/'+action.member.id);
+    const path=apiRoot+'/admin/users'+(action.kind==='invite'?'':'/'+action.member.id);
     wait(true);fail('');tell('');
     try{
       if(action.kind==='invite'||action.kind==='reissue'){
@@ -344,7 +344,7 @@ function Admin(){
     finally{wait(false);}
   }
   return <main className="account-admin">
-    <header><BrandLine/><div className="connection"><i/>本机已连接</div></header>
+    <header><BrandLine/><div className="connection"><i/>{connectionLabel}</div></header>
     <div className="page-width">
       <div className="overline"><span>管理员 · {user.name}</span><i/>ADMIN</div>
       <div className="account-title"><h1>账号与用量</h1><SecurityMenu/></div>

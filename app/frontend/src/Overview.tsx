@@ -36,7 +36,7 @@ export function TaskActions(){
         <h3>{t.title}</h3>{launch?<><p>将向 {settings?.model||'DeepSeek'} 发送本任务要求、必要材料片段和研究内容，按模型实际用量计费。</p>
         <Budget settings={t.run_settings?.model?t.run_settings:settings}/>
         <p>个人可用 {format(settings?.available)} Token。{t.run_id?'沿用原运行和已登记成果，已用 '+format(t.usage.tokens)+' Token。':''}</p>
-        {!settings?.configured&&<p className="notice">请联系本机维护者配置平台模型。当前仍可浏览材料并在本机查证。</p>}</>:<p>取消后将停止本次执行，保留已经登记的研究记录。若稍后还需继续，请使用暂停。</p>}
+        {!settings?.configured&&<p className="notice">请联系平台维护者配置平台模型。当前仍可浏览材料并查证原文。</p>}</>:<p>取消后将停止本次执行，保留已经登记的研究记录。若稍后还需继续，请使用暂停。</p>}
         {error&&<p className="problem">{error}</p>}</div>}/>}
   </div>;
 }

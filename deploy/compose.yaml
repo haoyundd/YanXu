@@ -1,0 +1,43 @@
+services:
+  yanxu:
+    image: yanxu:2.1.0-server.1
+    pull_policy: never
+    restart: unless-stopped
+    stop_grace_period: 90s
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=192m,mode=1777
+    volumes:
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/archives
+        target: /data/archives
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./secrets
+        target: /run/secrets
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      YANXU_ORIGIN: ${YANXU_ORIGIN:-http://127.0.0.1:8768}
+    ports:
+      - "127.0.0.1:8768:8768"
+    cpus: 1.0
+    mem_limit: ${YANXU_MEMORY:-896m}
+    pids_limit: 160
+    logging:
+      driver: json-file
+      options:
+        max-size: "8m"
+        max-file: "3"
