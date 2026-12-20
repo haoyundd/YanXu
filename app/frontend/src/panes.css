@@ -1,0 +1,107 @@
+/* 对话、原文与审阅共用侧栏，编辑器固定在独立滚动区外。 */
+.companion{position:relative;background:var(--grain),var(--side);border-left:2px solid var(--edge);box-shadow:inset 2px 0 #fffbea;height:100%;min-height:0;min-width:0}
+.resizer{position:absolute;z-index:3;width:9px;left:-5px;top:0;bottom:0;cursor:col-resize;touch-action:none}
+.resizer:hover,.resizer:focus{background:linear-gradient(to right,transparent 3px,#90b2a1 3px 6px,transparent 6px)}
+.pane-head{justify-content:space-between;min-height:46px;padding:4px 12px 2px 16px;flex:none;border-bottom:2px solid var(--line-strong)}
+.pane-head b{font-size:15px}
+.pane-head>div{gap:8px}
+.assistant-emblem{display:grid;place-content:center;width:24px;height:21px;color:#274431;background:var(--lit);border:1px solid var(--edge)}
+.pane-tabs{display:grid;grid-template-columns:repeat(3,1fr);margin:10px 11px 1px;gap:5px}
+.pane-tabs button,.switcher button{min-height:32px;padding:4px 11px;font-size:13px;}
+.pane-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:10px 10px 11px;padding:13px 12px 25px;background:var(--sheet);border:2px solid var(--edge);box-shadow:var(--sink);overflow-wrap:anywhere;font-size:13px}
+.chat-wrap,.conversation,.messages{display:flex;flex-direction:column;min-height:0;min-width:0;flex:1}
+.conversation{position:relative}
+.chat-head{display:flex;gap:3px;align-items:center;padding:7px 11px 7px 15px;flex:none}
+.chat-head>button:first-child{margin-right:auto;color:var(--ink);font-size:12px;text-align:left}
+.chat-head button.icon{width:27px;height:27px}
+.sessions{position:absolute;box-shadow:var(--shadow);top:44px;left:15px;right:15px;max-height:58%;padding:15px;background:var(--paper);border:1px solid var(--line);z-index:5;overflow:auto}
+.sessions h4{padding-inline:7px;margin-bottom:8px}
+.sessions button{display:flex;justify-content:space-between;align-items:center;padding:10px 7px;width:100%;text-align:left}
+.sessions button.chosen,.sessions button:hover:not(:disabled){background:var(--mint)}
+.sessions small{flex:none}
+.sessions button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.messages{overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;padding:14px;gap:18px;background:var(--sheet);margin:0 11px;border:2px solid var(--edge);box-shadow:var(--sink)}
+.messages>*{flex:none;min-width:0}
+.welcome{padding:4px 0}
+.welcome h3{margin:9px 0 6px;font-size:17px;letter-spacing:.01em}
+.welcome p{font-size:13px;color:var(--muted);line-height:1.8;max-width:30em}
+.suggestions{display:grid;gap:8px;margin-top:15px}
+.suggestions button{font-size:13px;min-height:40px;text-align:left;justify-content:flex-start;gap:9px;padding:8px 11px;background:#f5efdf;border-color:#776e5b;color:var(--ink)}
+.suggestions button svg{width:15px;height:15px;color:#4b5542}
+.suggestions button svg:last-child{margin-left:auto;color:var(--muted);width:14px}
+.utterance,.answer{font-size:13.5px;line-height:1.82;overflow-wrap:anywhere}
+.utterance{max-width:92%;align-self:flex-end;background:#d7eed7;color:#1f463a;border:1px solid #5b7961;padding:9px 14px;white-space:pre-wrap}
+.utterance blockquote{border-left:2px solid #91ab9a;padding-left:9px;font-size:12px;color:#53685c;margin-bottom:6px}
+.answer-name,.generating,.chat-cards button,.ask-base,.proposal h4,.selected-note,.receipt,.source-heading,.context-blocks button b{display:flex;align-items:center;gap:7px}
+.answer-name{min-height:27px;margin-bottom:7px}
+.answer-name small{font-size:11px}
+.answer-name button.icon{width:25px;height:25px;margin-left:auto}
+.past-answer{padding:6px 9px;font-size:12px;color:var(--amber);background:#f7efdc;margin-bottom:8px;}
+.past-answer .text-link{font-size:12px;margin-left:6px}
+.markdown p+p,.markdown h4,.markdown ul{margin:9px 0 0}
+.markdown ul{padding-left:1.3em}
+.markdown li+li{margin-top:6px}
+.markdown b{color:#194d3e}
+.markdown code{padding:2px 4px;background:#eef0ea;}
+.chat-table{overflow-x:auto}
+.chat-table table,.cell-grid table{font-size:12px;border-collapse:collapse;width:100%;margin:8px 0;text-align:left}
+.chat-table :is(th,td),.cell-grid :is(th,td){border:1px solid var(--line);padding:6px 8px}
+.chat-table th,.cell-grid th{background:var(--side)}
+.generating{color:var(--muted);font-size:12px}
+.chat-cards{margin-top:12px;display:grid;gap:8px}
+.chat-cards button{padding:10px;text-align:left;align-items:flex-start;justify-content:flex-start;min-width:0;width:100%;border-color:var(--line);background:var(--paper);gap:9px;overflow-wrap:anywhere}
+.chat-card .source-no{display:grid;place-items:center;height:20px;width:20px;flex:none;background:var(--mint);color:var(--green);font-size:11px}
+.chat-card div{min-width:0}
+.chat-card b,.chat-card small,.chat-card div>span{display:block;font-size:12px;line-height:1.65}
+.chat-card b{color:var(--green)}
+.chat-card div>span{margin-top:4px;color:#4b574e}
+.answer .related{gap:12px;margin:6px 0}
+.answer .related button{color:var(--green)}
+.newer{position:absolute;bottom:191px;right:20px;z-index:3;box-shadow:var(--shadow);min-height:28px;font-size:12px}
+.proposal{padding:13px;background:var(--side);border:1px solid var(--line);margin-top:11px;display:grid;gap:10px}
+.proposal textarea{width:100%;font-size:13px;line-height:1.8}
+.proposal p,.receipt{font-size:12px;color:#516158}
+.proposal .actions{gap:6px}
+.proposal .actions .primary{margin-left:auto}
+.proposal button.text-link{font-size:12px;justify-content:flex-start;text-align:left;overflow-wrap:anywhere}
+.receipt{color:var(--green);background:var(--mint);padding:9px;flex-wrap:wrap}
+.composer{flex:none;margin:0 11px;padding:9px 0}
+.quick{display:flex;overflow-x:auto;scrollbar-width:none;gap:7px;margin-bottom:10px}
+.quick button{min-height:28px;padding:4px 9px;font-size:11px;white-space:nowrap;flex:none;color:var(--ink);border-color:var(--line-strong)}
+.selected-note{align-items:flex-start;justify-content:space-between;margin-bottom:7px;background:#ecf2eb;padding:9px 10px 9px 12px;border-left:3px solid #5f907c;overflow-wrap:anywhere;font-size:12px}
+.selected-note span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:#53695c}
+.selected-note b{font-size:11px;color:var(--green)}
+.selected-note button.icon{width:22px;height:22px}
+.ask-box{background:var(--sheet);border:2px solid var(--edge);padding:10px 10px 9px 12px;box-shadow:var(--sink)}
+.ask-box:focus-within{border-color:#679e83;box-shadow:0 0 0 3px #e3f1e6}
+.ask-input,.ask-input:focus{resize:none;width:100%;padding:0;outline:none;border:0;box-shadow:none;font-size:14px;background:transparent;line-height:1.65;min-height:46px;max-height:110px;display:block}
+.ask-base{justify-content:space-between;font-size:11px;gap:7px;color:var(--muted);margin-top:6px}
+.ask-base span{margin-right:auto}
+.ask-base small{font-size:11px}
+.ask-box:focus-within{outline:2px solid #5b926b;outline-offset:1px}
+.ask-base button.icon.primary{background:var(--lit);color:var(--ink)}
+.ask-base button.primary:disabled{opacity:.77}
+.ask-base .icon.stop{background:#f4e7e0;color:#a94830}
+.ask-base label{white-space:nowrap;font-size:11px}
+.ask-base input{height:12px;width:12px;margin-right:4px}
+.cost-notice,.chat-usage{font-size:11px;color:var(--muted);margin-top:8px}
+.chat-usage summary{color:var(--muted);text-align:center;font-size:11px}
+.chat-usage p{padding:0 10px}
+.source-pane h3{font-size:15px;color:var(--green)}
+.source-heading{align-items:baseline;margin-bottom:9px}
+.source-pane .small-line{justify-content:space-between}
+.source-pane .small-line>b{color:var(--ink)}
+.source-pane .raw-text{font-family:var(--serif);font-size:16px;line-height:1.98;white-space:pre-wrap;padding:13px 0 17px;overflow-wrap:anywhere}
+.source-pane mark{padding:2px 0;line-height:1.9}
+.cell-grid{margin:18px 0 0}
+.cell-grid th{width:45%}
+.cell-grid th small{display:block;font-size:11px;font-weight:400}
+.context-blocks,.pane-scroll details{margin-top:17px;padding-top:16px;border-top:1px solid var(--line)}
+.context-blocks button.plain{display:block;text-align:left;padding:10px 0;font-size:12px;line-height:1.72;overflow-wrap:anywhere}
+.context-blocks button b{color:var(--green);margin-bottom:4px}
+.context-blocks button+button{border-top:1px dashed var(--line)}
+.pane-scroll code,.pane-scroll details small{display:block;margin-top:8px}
+.review-pane .review-actions{margin-block:13px}
+.review-pane .quote-pair{grid-template-columns:1fr}
+.review-pane .claim-compare{border-bottom:1px solid var(--line);margin-bottom:17px;padding:7px 0 17px}
+.review-pane .muted{margin-top:4px}

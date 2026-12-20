@@ -1,0 +1,59 @@
+/* 根据窗口及实际阅读区宽度调整界面，不用缩放整页在小屏复刻桌面。 */
+@container desk (max-width:690px){
+  .work-body .page-width{padding:21px 16px 52px}
+  .work-body .panel,.work-body .priorities,.current-action{--pad:15px}
+  .work-body .page-title h1{font-size:23px}
+  .metric-band button{padding:12px 5px;align-items:center}
+  .metric-band button span{font-size:11px}
+  .metric-band b{font-size:20px}
+  .metric-band b small{font-size:11px}
+  .metric-band .metric-text{font-size:15px}
+  .section-title h2,.panel-title h3{font-size:15px}
+  .small-line{font-size:12px}
+  .switcher button{font-size:12px;padding-inline:9px}
+  .feature-actions{gap:7px}
+  .feature-actions button,.feature-actions .button{padding:6px 10px;font-size:12px}
+  .run-keys{grid-template-columns:72px minmax(0,1fr)}
+}
+@container desk (max-width:400px){
+  .metric-band b small{font-size:10px}
+  .overview h1{font-size:22px}
+}
+@media(max-width:1320px){
+  .desk.with-pane{grid-template-columns:minmax(0,1fr) min(var(--pane-width),38vw)}
+}
+@media(max-width:1050px){
+  .desk.with-pane{grid-template-columns:minmax(0,1fr)}
+  .companion{position:fixed;width:min(420px,90vw);top:0;bottom:0;right:0;z-index:32;box-shadow:var(--shadow)}
+  .resizer{display:none}
+  button.scrim,button.scrim:hover:not(:disabled){background:#162d2440;position:fixed;inset:0;width:100vw;height:100dvh;border:none;border-radius:0;z-index:30}
+  button.scrim.drawer-mask{display:block!important}
+}
+@media(max-width:720px){
+  .page-width{padding:22px 16px 45px}
+  .paper h1{text-wrap:balance}
+  .steps{gap:6px;padding:13px}
+  .steps span{font-size:12px;gap:4px}
+  .steps i{width:21px;height:21px}
+  .modal-body,dialog>header,dialog footer.actions{padding:15px}
+  .modal-body .field,.field input,.field textarea{font-size:13px}
+  dialog{max-height:calc(100dvh - 18px);max-width:calc(100vw - 18px)}
+  .preferences .panel{--pad:15px}
+  .grid2{grid-template-columns:1fr}
+  .file-caption{flex-wrap:wrap}
+  .template-bar{gap:6px}
+  .template-bar span{flex-basis:100%}
+  .companion{width:min(100vw,425px)}
+  .pane-head{min-height:48px}
+  .toast{bottom:12px}
+}
+@media(max-height:680px){
+  .welcome{padding-top:0}
+  .messages{padding-block:9px}
+  .welcome h3{margin-top:7px}
+  .suggestions{margin-top:13px;gap:6px}
+  .suggestions button{min-height:34px}
+  .composer{padding-top:5px}
+  .pane-head{min-height:42px}
+  .selected-note span{max-height:19px}
+}

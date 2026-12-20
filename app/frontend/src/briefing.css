@@ -1,0 +1,406 @@
+/* 汇报与原文核对沿用工作台的纸面、铅字和双色边框。 */
+.desk-heading .open-brief{margin-left:auto}
+.topline .return-brief{white-space:nowrap;flex:none;padding-inline:9px}
+.brief{
+  --g:clamp(12px,1.9vh,24px);--body:clamp(16px,1.22vw,22px);
+  --inset:clamp(14px,1.4vw,26px);--pad:clamp(14px,2.5vw,56px);
+  display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100vh;height:100dvh;
+  font-size:var(--body);line-height:1.65;isolation:isolate
+}
+.brief :is(header,footer,nav,main,article,section,div){min-width:0}
+.brief :is(p,h1,h2,h3,strong,blockquote),.brief-tools,.source-search{overflow-wrap:anywhere}
+.brief svg,.brief-tools svg,.source-search svg{flex:none}
+.brief-tools,.brief-segments,.brief-bar,.brief-foot,.brief-brand,.brief-heading,.brief-caption,.brief-run,.example-link,.matrix-legend{
+  display:flex;align-items:center;gap:9px
+}
+.brief-tools,.brief-segments,.brief-caption,.brief-heading,.brief-run,.matrix-legend{flex-wrap:wrap}
+.brief-tools .search-bar{flex:1;min-width:min(200px,100%)}
+.brief-tools button,.brief-section:not(.section-graph) button,.brief-section a.button,.brief-bar button,.brief-foot button,
+.brief select,.brief-segments button,.brief :is(.search-bar input),.source-search :is(button,input){font-size:clamp(14px,1vw,17px)}
+.brief :is(.search-bar,select),.brief-tools .search-bar{height:38px}
+.brief-section:not(.section-graph) button:not(.plain),.brief-tools button:not(.plain),.brief-segments button{padding:6px 12px}
+.brief :is(small,.brief-muted),.brief-run,.source-search small{color:var(--muted)}
+.brief-bar,.brief-foot{padding:8px var(--pad);background:var(--grain),var(--side);border-bottom:2px solid var(--edge);gap:12px}
+.brief-brand{flex:none;gap:8px;font-size:19px}
+.brief-brand span{background:var(--ink);color:var(--sheet);border:2px solid var(--ink);font:bold 13px/1.5 var(--mono);padding:1px 8px;letter-spacing:1px}
+.brief-name{flex:1;border-left:1px solid var(--line-strong);padding-left:15px;line-height:1.45}
+.brief-name :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brief-name small{font:12px/1.5 var(--mono)}
+.brief-bar .status{font-size:14px}
+.brief-bar button{flex:none}
+.brief-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:9px var(--pad) 0;gap:5px;
+  background:var(--grain),#d3c9b2;border-bottom:2px solid var(--edge)}
+.brief-tabs button{position:relative;gap:9px;min-height:43px;margin-bottom:-2px;font-size:clamp(15px,1.15vw,20px);background:#eee8d6;padding:7px}
+.brief-tabs button span{font:bold .9em var(--pixel);color:#6c634e;margin-right:2px}
+.brief-tabs button[aria-current],.brief-tabs button[aria-current]:hover{
+  color:#fffbeb;background:var(--dark);border-color:#2b3c30;box-shadow:inset 0 4px #8fd6a3}
+.brief-tabs button[aria-current] span{color:var(--lit)}
+.brief-scroll{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable both-edges}
+.brief-page{max-width:1820px;margin:auto;padding:var(--g) calc(var(--pad) - 6px) calc(var(--g) + 6px)}
+.brief-section:not(.section-graph),.claim-comparison{display:grid;gap:var(--g);grid-template-columns:minmax(0,1fr)}
+.brief-heading{justify-content:space-between;gap:12px}
+.brief-heading h1{font-size:clamp(23px,2.03vw,38px);line-height:1.35;letter-spacing:.025em}
+.brief-heading p,.brief-heading strong{font-size:.91em;color:var(--muted);margin-top:3px}
+.brief-heading strong{color:var(--orange)}
+.brief-foot{padding-block:6px;border:0;border-top:2px solid var(--edge);box-shadow:inset 0 2px var(--sheet);gap:22px}
+.brief-foot small{margin-left:auto;font-size:14px}
+.brief-foot kbd{background:var(--paper);border:1px solid var(--line-strong);box-shadow:0 2px var(--line-strong);padding:1px 6px}
+.brief-foot>button{min-width:110px}
+.brief-meter{display:flex;gap:14px;align-items:center}
+.brief-meter b{font:bold 16px var(--pixel);color:var(--green)}
+.brief-panel,.study-pipeline,.brief-run,.example-link,.claim-controls{
+  background:var(--sheet);border:2px solid var(--edge);box-shadow:0 4px #968b73}
+.brief-panel{display:flex;flex-direction:column}
+.brief-pad{padding:var(--inset)}
+.brief-caption,.brief-run,.claim-controls,.example-link{background:var(--grain),var(--side)}
+.brief-caption{padding:7px var(--inset);border-bottom:1px solid var(--line-strong);min-height:45px;box-shadow:inset 0 2px var(--sheet)}
+.brief-caption h2,.claim-decision h2{font-size:1.04em;line-height:1.4;letter-spacing:.015em}
+.brief-caption :is(.brief-segments,small,.brief-tools){margin-left:auto}
+.brief-caption .brief-tools{gap:6px}
+.brief-segments{gap:4px}
+.brief-segments button,.brief .brief-caption button:not(.plain){min-height:32px;padding:4px 10px}
+:is(.brief-segments,.brief-tools,.source-search,.brief-cases,.dependency-choices) button[aria-pressed=true],
+:is(.brief-segments,.brief-tools,.source-search,.brief-cases,.dependency-choices) button[aria-pressed=true]:hover{
+  background:#abe1b3;color:#1a452f;box-shadow:inset 2px 2px #6da37b;border-color:#3c6348}
+.brief-split,.coverage-layout,.delivery-layout{display:grid;gap:var(--g);grid-template-columns:minmax(0,36fr) minmax(0,64fr);align-items:start}
+.brief-tag{display:inline-flex;align-items:center;padding:3px 10px;border:1px solid var(--edge);font-size:.9em;line-height:1.45;
+  color:#3d4c3f;background:#ede9d8;white-space:nowrap;font-weight:700}
+.brief-tag:is(.supports,.supported,.pass){background:#cceecf;border-color:#618567;color:#165336}
+.brief-tag:is(.contradicts,.contradicted,.fail,.unsupported){background:#ffdcc2;border-color:#af5f36;color:#91350e}
+.brief-tag:is(.qualifies,.limited,.qualified,.insufficient,.undetermined,.simulate,.needs_human){background:#ffebaf;color:#674512;border-color:#9a743c}
+.brief-cases{display:grid;gap:9px}
+.brief-case{display:grid;text-align:left;grid-template-columns:1fr auto;gap:4px 10px;padding:12px}
+.brief-case strong{font-size:15px}
+.brief-case small{grid-column:1/-1;font-weight:400;font-size:13px;color:var(--muted)}
+.brief-case[aria-current]{background:var(--mint);border-color:var(--green)}
+.brief-cases>.brief-tools{position:sticky;top:53px;background:var(--paper);padding-block:5px;z-index:1}
+
+/* 研究路径与正在讲解的问题。 */
+.study-pipeline{display:grid;grid-template-columns:repeat(5,1fr);background:var(--grid),var(--sheet);box-shadow:var(--frame);padding:10px}
+.study-pipeline>div{display:flex;align-items:baseline;position:relative;justify-content:center;gap:7px;padding:5px}
+.study-pipeline>div+div{border-left:1px solid var(--line)}
+.study-pipeline svg{position:absolute;right:-10px;align-self:center;background:var(--sheet);color:var(--line-strong);z-index:1}
+.study-pipeline b{font:bold clamp(26px,2.4vw,42px)/1.15 var(--pixel);color:var(--green)}
+.study-pipeline span{font-weight:600}
+.brief-topics,.study-finding .brief-pad{overflow:auto;overscroll-behavior:contain}
+.brief-topics{padding:7px}
+.brief-section .brief-topics button{display:grid;grid-template-columns:2em 1fr auto;width:100%;gap:8px;text-align:left;
+  background:none;box-shadow:none;border:1px solid transparent;border-bottom:1px solid var(--line);
+  font-size:clamp(15px,1.14vw,20px);font-weight:500;line-height:1.55;min-height:49px}
+.brief-topics button span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.brief-topics button b{font:bold 1em var(--pixel);color:var(--muted)}
+.brief-topics button[aria-pressed=true],.brief-topics button[aria-pressed=true]:hover{background:#d7edcf;border:1px solid #60906a;box-shadow:inset 5px 0 #376247}
+.brief-topics button[aria-pressed=true] b{color:#285a38}
+.study-finding h3,.matrix-inspect h3,.study-instructions h3{font-size:1.08em;line-height:1.63}
+.study-finding .brief-pad,.matrix-inspect .brief-pad,.brief-checks .brief-pad,.brief-changes .brief-pad,.impact-layout .brief-pad,.study-instructions{display:grid;gap:var(--g,16px);align-content:start}
+.finding-text{font-size:1.1em;line-height:1.8}
+.finding-note{padding:10px 15px;background:#edf2df;border-left:4px solid #6b9567;font-size:.97em;color:#434e38}
+.finding-note b{margin-right:10px}
+.finding-note.caution{background:#fdf0d8;border-color:#cd702d;color:#694016}
+.brief-run{justify-content:space-between;padding:9px var(--inset);font-size:.93em}
+.brief-run b{color:var(--ink);margin-left:4px}
+.brief-run strong{color:var(--orange)}
+.study-instructions{font-size:17px;white-space:pre-wrap}
+
+/* 材料按行排列，章节多时仅表格滚动，固定来源列。 */
+.coverage-layout{grid-template-columns:minmax(0,68fr) minmax(0,32fr)}
+.matrix-scroll{overflow:auto;max-height:calc(100dvh - 381px);min-height:155px;margin:8px;isolation:isolate}
+.brief-matrix{width:100%;border-spacing:4px;color:var(--ink);border-collapse:separate}
+.brief-matrix :is(td,th){border:none;padding:0}
+.brief-matrix th{background:var(--sheet);font-size:.89em}
+.brief-matrix th:first-child{position:sticky;left:0;z-index:2;text-align:left;min-width:156px;max-width:195px;padding-right:6px}
+.brief-matrix th span{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:clamp(134px,14vw,242px)}
+.brief-matrix th small{display:block;font:12px/1.1 var(--pixel)}
+.brief-matrix thead th{position:sticky;top:0;z-index:3;min-width:64px;padding:3px 0 6px;white-space:nowrap;text-align:center}
+.brief-matrix thead th:first-child{z-index:4}
+.brief .brief-matrix td button{display:block;box-shadow:none;padding:4px;width:100%;font:bold 1.03em var(--pixel);
+  border:1px solid #c6bda7;background:#f1ecde;color:#7e7767;min-height:clamp(35px,4.85vh,55px)}
+.brief .brief-matrix button.some,.matrix-legend span:nth-child(2){background:#c5e9c6;color:#214932;border-color:#80b58a}
+.brief .brief-matrix button.many,.matrix-legend span:nth-child(3){background:#336247;color:#fffdf3;border-color:#2e4e38}
+.brief .brief-matrix button.gap,.matrix-legend span:nth-child(4){background:#ffcb91;color:#713610;border-color:#be7840}
+.brief .brief-matrix button:is([aria-pressed=true],:hover){outline:2px solid var(--ink);outline-offset:0;box-shadow:inset 0 0 0 2px #fffef0}
+.matrix-legend{padding:2px 14px 12px;font-size:.85em}
+.matrix-legend span{padding:2px 8px;background:#f1ecde;border:1px solid var(--line)}
+.matrix-inspect .brief-pad{max-height:calc(100dvh - 337px);min-height:184px;overflow:auto}
+.matrix-citation{border-top:1px dashed var(--line-strong);padding-top:11px}
+.matrix-citation button.plain{font-size:.94em;line-height:1.7;text-align:left;margin-bottom:10px}
+
+/* 原句、出典和判断在同一屏分层排布。 */
+.claim-controls{display:flex;gap:12px;padding:9px 12px;align-items:center;flex-wrap:wrap}
+.claim-controls .search-bar{flex:1;min-width:180px}
+.claim-controls .brief-tools b{font:600 .95em var(--pixel);min-width:5.5em;text-align:center}
+.claim-comparison .brief-caption{padding:6px var(--inset)}
+.claim-comparison .brief-caption>b{font-weight:500;color:var(--muted);font-size:.92em}
+.claim-paper{box-shadow:0 4px #968b73,inset 5px 0 var(--green)}
+.claim-paper blockquote{font-size:clamp(19px,1.5vw,28px);font-weight:600;line-height:1.66;padding:12px var(--inset) 14px calc(var(--inset) + 4px)}
+.brief-pair{display:flex;gap:var(--g)}
+.brief-pair>*{flex:1}
+.evidence-paper .brief-caption{border-bottom:1px solid var(--line-strong)}
+.evidence-paper .brief-caption h2{margin-right:auto;font-size:1em}
+.evidence-paper.contradicts>.brief-caption{background:var(--grain),#f6ddc7}
+.evidence-paper.supports>.brief-caption{background:var(--grain),#d6e9cf}
+.evidence-paper blockquote{font-size:1.06em;line-height:1.72;padding:12px var(--inset);white-space:pre-wrap}
+.claim-decision>div{padding:12px var(--inset);display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:var(--inset)}
+.claim-decision>div>div{display:grid;gap:6px;justify-items:center}
+.claim-decision p{border-left:1px solid var(--line-strong);padding-left:var(--inset);line-height:1.72;font-size:1em}
+.pair-nav{justify-content:flex-end;margin-bottom:-5px;font-size:.91em}
+.pair-nav span{margin-right:auto}
+.brief-original,.brief-numbers{display:grid;gap:14px;font-size:17px}
+.brief-original strong{flex:1}
+:is(.brief-original,.brief-numbers,.source-search) .brief-tools :is(small,button,a){margin-left:auto}
+.brief-original-text,.number-list,.search-hits{overflow:auto;max-height:60dvh;overscroll-behavior:contain}
+.brief-original-text{padding:14px 18px;background:var(--sheet);border:1px solid var(--line-strong);line-height:1.9;scroll-padding:40px}
+.brief-original-text p,.source-compare p{white-space:pre-wrap}
+.brief-original-text table{border-collapse:collapse;margin-bottom:12px;width:100%}
+.brief-original-text :is(th,td){border:1px solid var(--line);padding:5px 10px}
+.brief-original-text details{border-top:1px solid var(--line-strong);margin-top:12px;padding-top:10px}
+.brief-original-text details>div{margin:9px 0;padding:10px 0}
+.brief-original mark,.source-search mark{color:#4e360c;background:#ffdf77;box-shadow:0 1px #c0931c}
+.number-list article{border:1px solid var(--line-strong);background:var(--sheet);padding:14px;margin-bottom:10px}
+.number-list article p{margin-top:9px}
+.numeric-pair{display:flex;gap:16px;flex-wrap:wrap;background:var(--mint);padding:6px 12px;margin-top:9px}
+.numeric-pair:not(.pass){background:#f9e6ce}
+.number-reason{font-size:.92em;color:var(--muted)}
+dialog:has(:is(.brief-original,.brief-numbers,.source-search,.claim-directory)){width:min(1120px,94vw)}
+.brief-section .mark-key[aria-pressed=true]{color:#653907;background:#ffd48a;box-shadow:var(--sink)}
+.claim-directory{display:grid;gap:13px}
+.claim-directory>small{font-size:14px}
+.directory-body{display:grid;grid-template-columns:minmax(0,35fr) minmax(0,65fr);gap:13px}
+.directory-claims,.chapter-bars{overflow:auto;max-height:60dvh;padding:2px}
+.chapter-bars button{display:block;width:100%;text-align:left;font-size:15px;padding:10px 13px;margin-bottom:5px}
+.chapter-bars button[aria-pressed=true]{background:#d9edd7;box-shadow:inset 5px 0 var(--green)}
+.chapter-bars span{display:flex;justify-content:space-between;gap:7px}
+.chapter-bars strong{flex:none}
+.chapter-bars span.judgment-track{height:11px;margin-top:6px;gap:0;background:#ded6c3}
+.judgment-dot{display:inline-block;width:11px;height:11px;background:#7c7970;min-width:2px}
+.judgment-dot.supported{background:#387a52}.judgment-dot.qualified{background:#466eac}
+.judgment-dot.uncertain{background:#d68825}.judgment-dot.contradicted{background:#b33321}
+.directory-claims article{background:var(--sheet);border:1px solid var(--line-strong);padding:12px;margin-bottom:9px}
+.directory-claims .mark-key{margin-left:auto}
+.directory-claims button.plain{width:100%;text-align:left;line-height:1.7;margin-top:6px;font-size:16px;font-weight:400;justify-content:space-between}
+.section-graph .graph-page{container:map / inline-size;max-width:none;padding:0}
+.section-graph .network{height:max(345px,calc(100dvh - 370px))}
+.brief:has(.immersive){grid-template-rows:minmax(0,1fr)}
+.brief:has(.immersive)>:is(header,footer,nav){display:none}
+.section-graph .immersive .network{height:max(345px,calc(100dvh - 210px))}
+.section-graph .graph-picks{margin-bottom:10px}
+.section-graph .graph-name span{font-size:14px}
+
+/* 影响分析按主张显示直接支持的变化。 */
+.impact-layout{grid-template-columns:minmax(0,40fr) minmax(0,60fr)}
+.impact-origin.plain{justify-content:space-between;font-size:1em;text-align:left;color:var(--green)}
+.dependency-choices,.impact-rows{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;gap:7px;overflow:auto;max-height:25dvh}
+.dependency-choices button{justify-content:space-between;text-align:left}
+.dependency-choices button b{white-space:nowrap}
+.impact-layout blockquote{font-size:1.03em;padding-left:14px;border-left:4px solid var(--line);line-height:1.75;max-height:24dvh;overflow:auto}
+.impact-layout .brief-tools{justify-content:space-between}
+.simulate-toggle{background:#ffbc80}
+.impact-numbers,.check-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;padding:var(--g) 0;font-size:.92em}
+.impact-numbers>div+div,.check-stats>div+div{border-left:1px solid var(--line)}
+.impact-numbers b,.check-stats b{display:block;color:var(--green);font-size:clamp(20px,1.75vw,32px);line-height:1.6}
+.removed .impact-numbers>div:first-child b,.brief .warning{color:var(--red)}
+.impact-results .brief-segments{padding:0 var(--inset) 10px}
+.impact-rows{margin:0 var(--inset) var(--inset);max-height:clamp(195px,calc(100dvh - 465px),490px)}
+.brief-section .impact-rows button{display:block;background:#f7f4e9;text-align:left;box-shadow:none;border:1px solid var(--line-strong);padding:10px 14px;line-height:1.6}
+.impact-rows button div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.impact-rows button strong{margin-left:auto}
+.impact-rows button span,.impact-rows>p{font-weight:400;font-size:var(--body)}
+.impact-rows button span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+/* 修订高亮同时用于普通工作台的版本对照。 */
+.delivery-layout{grid-template-columns:minmax(0,67fr) minmax(0,33fr)}
+.brief-checks .brief-pad>button{justify-self:start}
+.check-stats{background:#f6f2e6;border:1px solid var(--line)}
+.diff-columns del{background:#ffd2b9;color:#812e1d;text-decoration-color:#ba5931}
+.diff-columns ins{background:#b4e6ba;color:#143f2c;text-underline-offset:3px}
+.version-navigation button:first-of-type{margin-left:auto}
+.brief-changes .diff-columns{font-size:1em;line-height:1.66;grid-template-columns:repeat(2,minmax(0,1fr))}
+.brief-changes .diff-columns p{margin-top:6px}
+.brief-changes .diff-columns>div{border:1px solid var(--line);padding:15px}
+.receipt-state{display:flex;align-items:center;gap:7px;flex-wrap:wrap;border-bottom:1px dashed var(--line);padding-block:11px}
+.receipt-state:first-child{padding-top:0}
+.receipt-state svg{color:var(--green)}
+.receipt-state span{margin-left:auto}
+.receipt-panel p,.receipt-panel details{margin-block:10px;font-size:.93em;color:var(--muted)}
+.receipt-panel code{overflow-wrap:anywhere;user-select:all;font:14px/1.5 var(--mono)}
+.receipt-panel a.button{width:100%;min-height:45px;margin-top:10px}
+.example-link{padding:10px var(--inset);justify-content:space-between;flex-wrap:wrap}
+.example-link b{display:block}
+
+/* 多原件查找只在显式提交关键词后执行。 */
+.source-search,.source-compare,.search-hits section{display:grid;gap:12px;min-width:0;font-size:16px}
+.source-search .search-pins button{margin-left:0;background:var(--mint)}
+.source-search .brief-tools .search-bar{height:38px}
+.source-compare{grid-template-columns:repeat(2,minmax(0,1fr))}
+.source-compare article{padding:12px;min-width:0;background:var(--sheet);border:1px solid var(--line-strong)}
+.source-compare article>div{display:flex;justify-content:space-between;align-items:center;gap:7px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:10px}
+.source-compare article p{overflow:auto;max-height:54dvh;padding:12px 2px;font-size:17px;line-height:1.9}
+.search-hits section{padding:14px;background:var(--sheet);border:1px solid var(--line-strong);margin-bottom:12px}
+.search-hits section h3{font-size:1.03em}
+.search-hits article{display:flex;align-items:center;gap:10px;border-top:1px dashed var(--line);padding-top:10px}
+.search-hits button.plain{display:block;flex:1;text-align:left;font-weight:400;font-size:16px;line-height:1.73}
+.search-hits button.plain b{display:block;color:var(--green)}
+.search-hits section>button{justify-self:start}
+
+@media(min-width:1500px){
+  .brief-bar{padding-block:11px}.brief-tabs button{min-height:50px}
+  .brief-foot{padding-block:10px}.brief-section .brief-topics button{padding:11px 14px}
+  .claim-paper blockquote,.evidence-paper blockquote,.claim-decision>div{padding-block:18px}
+}
+/* 屏幕共享时把画布、问题清单与结果区限制在剩余可见空间，内部的长文本仍能滚动。 */
+@media(min-width:961px) and (min-height:640px){
+  .brief-page:has(.section-study,.section-graph,.section-impact),
+  .brief .section-study,.brief .section-graph,.brief .section-impact,.section-graph .graph-page{height:100%}
+  .section-study{grid-template-rows:auto auto minmax(245px,1fr) auto}
+  .section-impact{grid-template-rows:auto minmax(278px,1fr)}
+  .section-study .brief-split,.section-impact .brief-split{align-items:stretch;min-height:0}
+  .section-study .brief-panel,.section-impact .brief-panel{min-height:0}
+  .section-study .brief-caption,.impact-results>:not(.impact-rows){flex:none}
+  .section-study .brief-topics,.section-study .study-finding .brief-pad,.impact-rows{min-height:0;max-height:none}
+  .impact-layout .brief-pad{overflow:auto;grid-auto-rows:max-content}
+  .impact-layout .brief-panel:first-child{align-self:start;max-height:100%}
+  .section-graph .graph-page,.section-graph .canvas{display:flex;flex-direction:column;min-height:0}
+  .section-graph .canvas{flex:1;min-height:315px}
+  .section-graph .canvas .network{flex:1;min-height:250px;height:auto}
+  .section-graph :is(.path-footer,.canvas-toolbar){flex:none}
+}
+@media(min-width:961px) and (max-height:900px){
+  .brief-section .brief-topics button{min-height:clamp(36px,5.45dvh,49px);padding:5px 8px}
+  .brief-topics button span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .study-finding .brief-pad{gap:10px;padding:12px 15px}
+  .finding-text{font-size:1.04em;line-height:1.68}
+  .finding-note{padding:7px 11px}
+  .finding-actions{gap:6px}
+  .brief-changes .brief-pad{padding:12px;gap:9px}
+  .brief-changes .diff-columns>div{padding:10px}
+  .brief-changes .diff-columns{line-height:1.6}
+}
+@media(max-width:1160px){
+  .brief{--pad:18px;--inset:14px;--g:12px}
+  .brief-bar{gap:8px}
+  .brief-tabs button{gap:6px}
+  .brief-tabs button span{display:none}
+  .brief-split{grid-template-columns:minmax(0,40fr) minmax(0,60fr)}
+  .study-pipeline>div{gap:5px}.study-pipeline span{font-size:14px}
+  .brief .brief-matrix thead th{min-width:51px}
+  .brief-matrix th:first-child{min-width:127px}
+  .brief-matrix th span{max-width:124px}
+  .matrix-inspect .brief-pad{padding:12px}
+  .brief .brief-heading p{font-size:14px}
+}
+@media(max-height:760px) and (min-width:961px){
+  .brief{--g:12px;--inset:14px}
+  .brief-bar{padding-block:5px}.brief-tabs{padding-top:6px}.brief-tabs button{min-height:39px;padding:6px 9px}
+  .brief-page{padding-top:12px}.brief-foot{padding-block:5px}
+  .claim-controls{padding-block:6px}
+  .claim-paper blockquote,.evidence-paper blockquote,.claim-decision>div{padding-block:10px}
+  .study-pipeline{padding:6px}
+  .matrix-scroll{max-height:calc(100dvh - 356px)}
+  .brief-matrix{border-spacing:3px}
+  .brief-matrix th small{display:none}
+}
+@media(max-width:960px){
+  .brief-name small,.brief-brand span,.brief-tabs button svg{display:none}
+  .brief-name{font-size:15px}
+  .brief .brief-bar button>span{display:none}
+  .brief-bar .status{font-size:12px}
+  .brief-tabs{gap:3px}.brief-tabs button{padding-inline:3px;font-size:14px}
+  .study-pipeline>div{flex-wrap:wrap;gap:1px}.study-pipeline span{flex-basis:100%;text-align:center}
+  .brief-split,.coverage-layout,.delivery-layout{grid-template-columns:minmax(0,1fr)}
+  .brief-topics{max-height:204px}
+  .study-finding .brief-pad,.matrix-inspect .brief-pad,.matrix-scroll,.impact-rows,.dependency-choices,.impact-layout blockquote{max-height:none}
+  .brief-heading h1{font-size:23px}
+  .claim-controls{gap:7px}
+  .claim-comparison .brief-caption{gap:6px}
+  .brief-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .brief-pair>:only-child{grid-column:1/-1}
+  .claim-decision>div{grid-template-columns:1fr auto}
+  .claim-decision>div>div{display:flex;align-items:center;gap:12px}
+  .claim-decision p{grid-area:2/1/3/-1;border:none;padding:0}
+  .brief-foot small{display:none}.brief-foot{justify-content:space-between}
+  .impact-rows{max-height:440px}
+}
+@media(max-width:680px){
+  .desk-heading .open-brief{padding:5px 9px;font-size:13px;min-height:32px}
+  .desk-heading:has(.open-brief) time{display:none}
+  .brief{--pad:10px;--inset:12px;--g:11px}
+  .brief-page{padding-inline:10px}.brief-scroll{scrollbar-gutter:auto}
+  .brief-bar{display:grid;grid-template-columns:1fr auto auto auto auto;gap:5px;padding:5px 10px}
+  .brief-name{grid-row:2;grid-column:1/-1;padding:0;border:none;font-size:13px}
+  .brief-brand{display:none}
+  .brief-bar .status{grid-row:1;grid-column:1}
+  .brief-bar button.switch-study{grid-row:1;grid-column:2;font-size:13px;padding-inline:7px}
+  .brief-bar button:last-child{padding:3px 7px;min-height:31px}
+  .brief-tabs{grid-template-columns:repeat(3,minmax(0,1fr));padding:5px 8px 6px;gap:4px}
+  .brief-tabs button{font-size:14px;min-height:34px;margin:0;padding:4px 2px}
+  .brief-heading{gap:7px}
+  .brief-heading h1{font-size:21px}
+  .brief-foot{gap:8px;padding:6px 9px}
+  .brief-foot>button{min-width:0;padding:6px 10px}
+  .brief-meter b{font-size:14px}.brief-meter span{display:none}
+  .brief-case{grid-template-columns:1fr}.brief-case .status{grid-row:1}.brief-case strong{font-size:14px}
+  .brief-cases{padding:14px}
+  .study-pipeline{padding:5px}
+  .study-pipeline>div{padding:3px 1px}
+  .study-pipeline b{font-size:21px}.study-pipeline span{font-size:12px}.study-pipeline small,.study-pipeline svg{display:none}
+  .brief-section .brief-topics button{font-size:14px;grid-template-columns:1.6em 1fr auto;padding:7px}
+  .brief-topics{max-height:190px}
+  .brief-caption h2,.claim-decision h2{font-size:16px}
+  .brief-caption small{font-size:12px}
+  .brief-tools,.brief-run,.brief-heading .brief-tools{gap:6px}
+  .brief-caption,.claim-comparison .brief-caption{padding:8px 10px}
+  .brief-run{display:grid;grid-template-columns:1fr 1fr;font-size:13px}
+  .brief-run strong{grid-column:1/-1}
+  .brief-matrix th:first-child{min-width:101px;max-width:105px}
+  .brief-matrix th span{white-space:normal;max-width:97px;font-size:13px;line-height:1.35;word-break:break-all}
+  .brief-matrix th small{font-size:11px}
+  .matrix-legend{gap:4px;padding-inline:8px}
+  .matrix-legend span{padding:2px 4px;font-size:12px}
+  .claim-controls{display:grid;grid-template-columns:1fr auto;padding:7px}
+  .claim-controls .search-bar{grid-row:2;grid-column:1/-1;min-width:0}
+  .claim-controls .brief-tools{grid-row:3}
+  .claim-controls select{max-width:135px}
+  .claim-directory{padding:11px;gap:10px}
+  .directory-body{grid-template-columns:100%;gap:10px}
+  .chapter-bars{max-height:125px}
+  .directory-claims{max-height:40dvh}
+  .chapter-bars button{padding:7px 10px;font-size:14px}
+  .claim-directory .brief-segments button{padding:5px 7px;font-size:13px;min-height:31px}
+  .claim-directory>small{font-size:12px}
+  .claim-controls .brief-tools{justify-content:space-between}
+  .claim-controls .brief-tools b{min-width:0;font-size:13px}
+  .brief-section .claim-controls button:not(.plain){padding-inline:7px}
+  .brief-pair,.source-compare,.brief-changes .diff-columns{grid-template-columns:minmax(0,1fr)}
+  .claim-paper blockquote,.evidence-paper blockquote{font-size:17px}
+  .claim-comparison .brief-caption>b{font-size:13px}
+  .brief-section .claim-paper .brief-tools button:not(.plain){font-size:13px;padding:5px 7px}
+  .claim-paper .brief-caption .brief-tools{margin:0}
+  .brief-pair .brief-caption h2{flex:1;min-width:100px;font-size:15px}
+  .brief-tag{font-size:13px;padding:2px 6px}
+  .brief-section .evidence-paper .brief-caption button{padding:4px 6px;font-size:13px}
+  .claim-decision>div{gap:8px}
+  .claim-decision>div>div{gap:6px}
+  .claim-decision>div>button{font-size:13px;padding:4px 6px}
+  .impact-numbers>div,.check-stats>div{font-size:13px;padding-inline:4px}
+  .brief-segments,.impact-results .brief-segments{gap:4px}
+  .brief-section .brief-segments button:not(.plain),.brief-numbers .brief-segments button{padding:5px 6px;font-size:13px}
+  .brief-original,.source-search,.brief-numbers{font-size:15px;padding:12px;gap:10px}
+  .brief-original-text{padding:10px;max-height:54dvh}
+  .search-hits,.number-list{max-height:48dvh}
+  .search-hits section{padding:9px}.source-compare article p{max-height:27dvh}
+  .search-hits button.plain,.source-compare article p{font-size:15px}
+  .source-search .search-summary span{max-width:100%;overflow-wrap:anywhere}
+  .brief-tools .search-bar{min-width:130px}
+  .brief-original table{font-size:13px}
+}
+@media(max-width:450px){
+  .claim-paper button svg{display:none}
+}
+@media(max-width:370px){
+  .claim-decision button svg,.brief-caption button svg,.claim-controls button svg:not(.lucide-chevron-left,.lucide-chevron-right){display:none}
+  .brief :is(.brief-segments,.brief-caption) button{font-size:12px}
+  .claim-controls select{font-size:12px}
+  .brief .brief-name{font-size:12px}
+  .study-pipeline span{font-size:11px}
+  .brief-meter b{font-size:12px}
+}
