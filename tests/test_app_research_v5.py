@@ -132,6 +132,44 @@ class ResearchWebTests(unittest.TestCase):
             time.sleep(0.15)
         self.fail("Worker 未在 90 秒内返回")
 
+    def test_missing_usage_stops_automatic_replay(self):
+        """网络中断可能已产生费用，在无回执时保留预留量，等本人确认后再从检查点继续。"""
+        calls = []
+
+        class InterruptedModel(ScriptedResearchModel):
+            """首个真实 SDK 请求在用量返回前中断，后续仅响应用户手动续跑。"""
+            def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+                calls.append(len(messages))
+                if len(calls) == 1:
+                    raise TimeoutError("simulated")
+                return super()._generate(messages, stop=stop, run_manager=run_manager, **kwargs)
+
+        evidence = {}
+        with tempfile.TemporaryDirectory() as root, TestClient(create_app(
+            root, model_factory=lambda key, settings: InterruptedModel(**evidence),
+        )) as client:
+            signed_in(client)
+            app = client.app
+            tid = self.upload(client, SOURCE_TEXT).raise_for_status().json()["id"]
+            source = app.state.bridge.corpus(tid)["sources"][0]
+            evidence.update(evidence_id=source["blocks"][0]["block_id"], source_id=source["source_id"])
+            client.post(f"/api/tasks/{tid}/start").raise_for_status()
+            stopped = self.settled(app.state.store, tid)
+            self.assertEqual(len(calls), 1, (stopped["status"], stopped.get("error_type")))
+            self.assertEqual((stopped["status"], stopped["error_type"]), ("paused", "quota_unsettled"))
+            quota = client.get("/api/auth/session").json()["quota"]
+            self.assertEqual(quota["pending"], 1)
+            self.assertGreater(quota["reserved"], 0)
+            self.assertEqual(quota["reserved"], stopped["usage"]["reserved_tokens"])
+            client.post(f"/api/tasks/{tid}/resume").raise_for_status()
+            complete = self.settled(app.state.store, tid)
+            self.assertEqual(complete["status"], "completed")
+            self.assertEqual(complete["run_id"], stopped["run_id"])
+            self.assertEqual(complete["usage"]["calls"], len(calls))
+            final = client.get("/api/auth/session").json()["quota"]
+            self.assertEqual((final["pending"], final["reserved"]), (1, quota["reserved"]))
+            self.assertEqual(final["research"], complete["usage"]["tokens"])
+
     def test_checkpointed_sdk_audit_and_layout_confirmation(self):
         """从上传到独立审阅，再确认当前 PDF 版本并检查 Trace。"""
         with tempfile.TemporaryDirectory() as root:

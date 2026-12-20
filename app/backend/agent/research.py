@@ -180,6 +180,7 @@ class RunMeter(AsyncCallbackHandler):
         self.elapsed = elapsed
         self.ids = ids or MaterialIds([])
         self.model_calls = {}
+        self.unconfirmed_call = False
         self.tools = {}
 
     def guard(self) -> dict:
@@ -225,6 +226,9 @@ class RunMeter(AsyncCallbackHandler):
         started, parent, reserved = self.model_calls.pop(run_id)
         if getattr(self.store, "accounts", None) is not None:
             self.store.accounts.quota.settle(str(run_id), tokens)
+            if error and tokens is None:
+                # 请求已经发出，网络中断不能证明供应商未计费。预留保留到真实回执到达。
+                self.unconfirmed_call = True
         elif tokens is not None:
             usage = self.store.get(self.task_id)["usage"]
             self.store.update(self.task_id, usage={**usage, "tokens": usage["tokens"] + tokens,
@@ -939,7 +943,12 @@ class ResearchRunner:
                 result = await asyncio.create_task(isolated_attempt(), context=contextvars.Context())
                 break
             except Exception as error:
-                if not temporary_error(error) or attempt == 2:
+                if not temporary_error(error):
+                    raise
+                if meter.unconfirmed_call:
+                    # 只有确认未发出请求的临时故障可以自动重试，未知费用由本人决定是否继续。
+                    raise QuotaStop("unsettled", "模型连接中断，缺少用量回执。已保留预留额度，请核对后手动继续。") from error
+                if attempt == 2:
                     raise
                 self.store.event(task_id, "retry", "暂时故障，准备重试", agent=role,
                                  attempt=attempt + 1, error_type=type(error).__name__)
