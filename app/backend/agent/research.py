@@ -32,6 +32,7 @@ from langgraph.types import Command
 from langsmith import tracing_context
 
 from ..research.materials import source_position
+from ..quota import QuotaStop
 from ..research.source_requirements import CitationLabels, SourceGap, chapter_citation_gaps, chapter_source_rules
 from ..research.topics import topic_questions, validate_plan
 from .briefs import (MaterialIds, editable_paragraph, finish_topic, lookup_allowance, model_data, needs_topics,
@@ -202,13 +203,17 @@ class RunMeter(AsyncCallbackHandler):
         reserved_before = int(usage.get("reserved_tokens", 0))
         if usage["calls"] >= self.settings["max_calls"]:
             raise BudgetStop("模型调用次数已用完")
-        if (self.settings["max_tokens"] is not None
-                and usage["tokens"] + reserved_before + reserved > self.settings["max_tokens"]):
-            raise BudgetStop("剩余 Token 无法覆盖一次模型调用的上限")
         duration = self.elapsed + monotonic() - self.started
-        self.store.update(self.task_id, usage={**usage, "calls": usage["calls"] + 1,
-                                               "reserved_tokens": reserved_before + reserved},
-                          active_seconds=duration)
+        if getattr(self.store, "accounts", None) is not None:
+            # 所有专家和主模型从同一事务读取任务及账号最新用量，不能用回调开始时的旧快照覆盖。
+            self.store.accounts.quota.reserve(self.task_id, str(run_id), "research", reserved, duration=duration)
+        else:
+            if (self.settings["max_tokens"] is not None
+                    and usage["tokens"] + reserved_before + reserved > self.settings["max_tokens"]):
+                raise BudgetStop("剩余 Token 无法覆盖一次模型调用的上限")
+            self.store.update(self.task_id, usage={**usage, "calls": usage["calls"] + 1,
+                                                   "reserved_tokens": reserved_before + reserved},
+                              active_seconds=duration)
         self.model_calls[run_id] = (monotonic(), parent_run_id, reserved)
         self.store.event(self.task_id, "model_start", "模型开始执行", agent=self.name,
                          span_id=str(run_id), parent_span_id=str(parent_run_id) if parent_run_id else None)
@@ -218,8 +223,10 @@ class RunMeter(AsyncCallbackHandler):
         if run_id not in self.model_calls:
             return
         started, parent, reserved = self.model_calls.pop(run_id)
-        usage = self.store.get(self.task_id)["usage"]
-        if tokens is not None:
+        if getattr(self.store, "accounts", None) is not None:
+            self.store.accounts.quota.settle(str(run_id), tokens)
+        elif tokens is not None:
+            usage = self.store.get(self.task_id)["usage"]
             self.store.update(self.task_id, usage={**usage, "tokens": usage["tokens"] + tokens,
                                                    "reserved_tokens": max(0, usage.get("reserved_tokens", 0) - reserved)})
         self.store.event(self.task_id, "model_error" if error else "model_end",
@@ -231,7 +238,8 @@ class RunMeter(AsyncCallbackHandler):
         """读取 LangChain 统一用量回执，累计真实 Token。"""
         values = [getattr(getattr(item, "message", None), "usage_metadata", None)
                   for group in response.generations for item in group]
-        tokens = sum(value.get("total_tokens", 0) for value in values if value) if any(values) else None
+        totals = [value.get("total_tokens") for value in values if value]
+        tokens = sum(totals) if totals and all(type(t) is int and t >= 0 for t in totals) else None
         self.settle(run_id, tokens=tokens)
 
     async def on_llm_error(self, error, *, run_id, **kwargs):
@@ -1713,6 +1721,11 @@ class ResearchRunner:
             return value["outcome"], value["details"]
         except ControlStop:
             return "paused", {}
+        except QuotaStop as error:
+            # 个人补额或调整单项预算后沿用原检查点，不能被识别为通用模型错误而自动重试。
+            self.store.event(task_id, "run_limited", str(error), error_type=error.kind)
+            return "paused", {"error": str(error), "error_type": "quota_" + error.kind,
+                              "required_tokens": error.required}
         except SourceGap as gap:
             self.store.event(task_id, "run_limited", "补查后仍缺少指定原件的支持", target=gap.chapter_id,
                              error_type="missing_evidence")

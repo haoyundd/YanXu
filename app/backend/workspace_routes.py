@@ -6,7 +6,7 @@ import sqlite3
 from hashlib import sha256
 from urllib.parse import quote
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -141,9 +141,11 @@ def workspace_router(workspace: Workspace) -> APIRouter:
     catalog = workspace.catalog
 
     @router.get("")
-    def listing(refresh: bool = False):
-        tasks = [workspace.with_review_handoff(t) for t in catalog.tasks(refresh=refresh)]
-        return {"tasks": tasks, "unavailable": catalog.unavailable}
+    def listing(request: Request, refresh: bool = False):
+        """先按已登记来源过滤，再读取交付信息。全局无效档案数不向研究者公开。"""
+        owned = catalog.store.accounts.owned(request.state.who)
+        tasks = [workspace.with_review_handoff(t) for t in catalog.tasks(refresh=refresh, owned=owned)]
+        return {"tasks": tasks, "unavailable": max(0, len(owned) - len(tasks))}
 
     @router.get("/{tid}")
     def overview(tid: str, version: int | None = None):

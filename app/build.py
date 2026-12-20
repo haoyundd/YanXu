@@ -46,6 +46,7 @@ def main() -> None:
         subprocess.run(command, cwd=root, check=True)
     target = release / "ResearchConsole"
     shutil.copy2(app / "start.bat", target / "start.bat")
+    shutil.copy2(app / "setup-code.bat", target / "setup-code.bat")
     shutil.make_archive(str(release / "研序Agent-Windows"), "zip", target)
     print("Windows 应用与压缩包已生成：", target)
 

@@ -1,12 +1,13 @@
 """任务内会话、流式回答和单次停止接口。"""
 import asyncio
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 
 from .context import Question
 from .service import ChatService
 from .storage import encode
+from ..account_routes import session_valid
 
 
 def chat_router(service: ChatService):
@@ -46,13 +47,29 @@ def chat_router(service: ChatService):
         return {"deleted": cid}
 
     @router.post("/chat/stream")
-    async def ask(tid: str, question: Question):
+    async def ask(tid: str, question: Question, request: Request):
         turn = await asyncio.to_thread(service.prepare, tid, question)
         service.begin(turn)
 
         async def events():
-            async for event in service.stream(turn):
-                yield encode(event) + "\n"
+            """登出后停止本轮助手推送和等待中的解读，后台研究由独立队列继续执行。"""
+            async def watch():
+                while True:
+                    await asyncio.sleep(1)
+                    if not session_valid(request):
+                        if turn.rid in service.running:
+                            service.cancel(tid, turn.rid)
+                        return
+            watcher = asyncio.create_task(watch())
+            try:
+                async for event in service.stream(turn):
+                    if not session_valid(request):
+                        turn.stop.set()
+                        continue
+                    yield encode(event) + "\n"
+            finally:
+                watcher.cancel()
+                await asyncio.gather(watcher, return_exceptions=True)
         return StreamingResponse(events(), media_type="application/x-ndjson",
                                  headers={"X-Accel-Buffering": "no"})
 

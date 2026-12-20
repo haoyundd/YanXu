@@ -24,6 +24,7 @@ class ChatStore:
 
     def __init__(self, root):
         self.root = root
+        self.ledger = None
         self.path = root / "chat-v2.sqlite3"
         self.owner = uuid4().hex
         self.lock = WorkerFileLock(root / f"chat-{self.owner}.lock")
@@ -117,8 +118,14 @@ class ChatStore:
                 "max_calls": MAX_CALLS, "max_tokens": MAX_TOKENS}
 
     def usage(self, tid):
+        """保留登录前的对话明细，新调用只在个人总账结算一次。"""
         with self.connect() as db:
-            return self._usage(db, tid)
+            data = self._usage(db, tid)
+        if self.ledger is not None:
+            for key, amount in self.ledger.chat_totals(tid).items():
+                data[key] += amount
+            data.update(max_tokens=None, max_calls=None, shared=True)
+        return data
 
     def messages(self, tid, cid, before=None, limit=40):
         """倒序取页，正序显示；每条消息携带当时的正文版本和选区。"""
@@ -164,6 +171,9 @@ class ChatStore:
 
     def reserve(self, tid, rid, amount):
         """发送前一次性预留保守上限，未收到供应商回执时不假设零消耗。"""
+        if self.ledger is not None:
+            self.ledger.reserve(tid, rid, "chat", amount)
+            return
         with self.connect(True) as db:
             usage = self._usage(db, tid)
             if usage["calls"] >= MAX_CALLS or usage["tokens"] + usage["reserved"] + amount > MAX_TOKENS:
@@ -172,9 +182,11 @@ class ChatStore:
 
     def finish(self, rid, status, body, tokens=None):
         """结束状态只写一次，迟到结果不会将已停止的消息覆盖为完成。"""
+        if self.ledger is not None:
+            self.ledger.settle(rid, tokens)
         with self.connect(True) as db:
             result = db.execute("UPDATE messages SET body=?,status=?,owner=NULL "
                                 "WHERE request=? AND role='assistant' AND owner=? AND status='streaming'",
                                 (encode(body), status, rid, self.owner))
-            if result.rowcount and type(tokens) is int and tokens >= 0:
+            if self.ledger is None and result.rowcount and type(tokens) is int and tokens >= 0:
                 db.execute("UPDATE usage SET tokens=?,reserved=0 WHERE request=?", (tokens, rid))

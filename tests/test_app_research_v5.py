@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from app.backend.main import create_app
+from auth_support import signed_in
 from app.backend.agent.research import ResearchRunner, AnchorError
 from app.backend.skill_v5 import _digest
 from app.backend.storage import atomic_json
@@ -154,6 +155,7 @@ class ResearchWebTests(unittest.TestCase):
                 return manifest
 
             with patch.object(bridge, "render_delivery", side_effect=render_fixture), TestClient(app) as client:
+                signed_in(client)
                 uploaded = self.upload(client, SOURCE_TEXT)
                 uploaded.raise_for_status()
                 task_id = uploaded.json()["id"]
@@ -205,12 +207,13 @@ class ResearchWebTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root, TestClient(create_app(
             root, model_factory=lambda key, settings: ScriptedResearchModel(evidence_id="", source_id=""),
         )) as client:
+            signed_in(client, quota=20)
             self.assertEqual(self.upload(client, "").status_code, 422)
-            client.put("/api/settings", json={"max_tokens": 20}).raise_for_status()
+            self.assertEqual(client.put("/api/settings", json={"max_tokens": 20}).status_code, 403)
             task_id = self.upload(client, SOURCE_TEXT).json()["id"]
             client.post(f"/api/tasks/{task_id}/start").raise_for_status()
             task = self.settled(client.app.state.store, task_id)
-            self.assertEqual(task["status"], "incomplete", task)
+            self.assertEqual((task["status"], task["error_type"]), ("paused", "quota_task"), task)
             self.assertEqual(task["usage"]["calls"], 0)
             self.assertEqual(client.get(f"/api/tasks/{task_id}/download").status_code, 404)
 
@@ -470,6 +473,7 @@ class ResearchWebTests(unittest.TestCase):
                 **evidence, pause_callback=lambda: (paused.append(True), app.state.store.request_pause(task_id))
                 if not paused else None))
             with TestClient(app) as client:
+                signed_in(client)
                 task_id = self.upload(client, SOURCE_TEXT).json()["id"]
                 # 此测试只改变任务目标，不从历史正文注入草稿。
                 app.state.store.update(task_id, min_chars=2200)
@@ -488,6 +492,7 @@ class ResearchWebTests(unittest.TestCase):
                 self.assertIsNone(app.state.bridge.artifact(task_id, "report")["data"])
             restored = create_app(root, model_factory=lambda key, settings: ChapterResearchModel(**evidence))
             with TestClient(restored) as client:
+                signed_in(client)
                 client.post(f"/api/tasks/{task_id}/resume").raise_for_status()
                 after = self.settled(restored.state.store, task_id)
                 self.assertEqual(after["status"], "completed", after)

@@ -22,6 +22,8 @@ from .agent.deepseek import DeepSeekClient, ModelError
 from .agent.runner import AgentRunner
 from .skill_bridge import PROJECT_ROOT, SkillBridge
 from .storage import Store, V5Store, atomic_json, read_json, redact
+from .accounts import AccessError, Accounts, backup_before_upgrade, digest
+from .account_routes import account_router, authorize, session_valid
 
 
 VERSION = "0.1.0"
@@ -101,7 +103,9 @@ def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClien
         from .agent.worker import PersistentWorker
         from .research import ResearchService
 
+        backup_before_upgrade(V5Store.data_root(data_root))
         store = V5Store(data_root)
+        store.accounts = Accounts(store)
         bridge = ResearchService(store)
         runner = ResearchRunner(store, bridge, **({"model_factory": model_factory} if model_factory else {}))
         worker = PersistentWorker(store, runner.execute)
@@ -126,9 +130,9 @@ def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClien
                 await worker.shutdown()
             await runner.shutdown()
 
-    version = "2.0.0" if v5 else VERSION
+    version = "2.1.0" if v5 else VERSION
     application = FastAPI(title="研序科研综述工作台", version=version, lifespan=lifespan,
-                          docs_url=None, redoc_url=None)
+                          docs_url=None, redoc_url=None, openapi_url=None)
     application.state.store, application.state.bridge, application.state.runner = store, bridge, runner
     application.state.research = bridge if v5 else None
     if v5:
@@ -143,6 +147,9 @@ def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClien
             archive_roots = default_archives(store, data_root is None and not os.environ.get("RESEARCH_APP_V5_DATA"))
         workspace = Workspace(Catalog(store, archive_roots), bridge)
         application.state.workspace = workspace
+        application.state.accounts = store.accounts
+        application.state.cookie_key = digest(str(store.root))[:12]
+        application.include_router(account_router(store.accounts, workspace.catalog))
         application.include_router(workspace_router(workspace))
         chat = ChatService(workspace, chat_model_factory)
         application.state.chat = chat
@@ -165,13 +172,24 @@ def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClien
                 allowed = False
             if not allowed:
                 return JSONResponse({"detail": "请求来源不受信任"}, status_code=403)
-        response = await call_next(request)
+        # 在 FastAPI 解析文件和表单之前拒绝未授权请求，防止上传、原件或事件流绕过登录。
+        try:
+            if v5:
+                await asyncio.to_thread(authorize, request)
+            response = await call_next(request)
+        except AccessError as error:
+            response = JSONResponse({"detail": error.detail}, status_code=error.status)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store"
         response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'"
         return response
+
+    @application.exception_handler(AccessError)
+    async def denied(request: Request, error: AccessError):
+        """账号服务使用脱敏错误，原始令牌、提交表单不能出现在响应中。"""
+        return JSONResponse({"detail": error.detail}, status_code=error.status)
 
     @application.exception_handler(ValueError)
     async def value_error(request: Request, error: ValueError):
@@ -193,12 +211,17 @@ def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClien
         """健康检查不会调用模型。"""
         return {"status": "ok", "application": "research-console", "version": version,
                 "skill_version": "5.0.0" if v5 else "4.2.1", "research_engine": "native" if v5 else "legacy",
-                "workspace_version": 2 if v5 else None, "configured": store.settings()["configured"]}
+                "workspace_version": 2 if v5 else None, "auth_version": 1 if v5 else None}
 
     @application.get("/api/settings")
     def settings():
         """设置接口只返回非敏感参数。"""
-        return store.settings()
+        settings = store.settings()
+        if v5:
+            from .storage import DEFAULTS
+            return {**{key: settings[key] for key in DEFAULTS}, "max_tokens": DEFAULTS["max_tokens"],
+                    "configured": settings["configured"] or model_factory is not None}
+        return settings
 
     @application.put("/api/settings")
     def save_settings(values: SettingsInput):
@@ -218,12 +241,14 @@ def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClien
             return JSONResponse({"ok": False, "message": str(error)}, status_code=502)
 
     @application.get("/api/tasks")
-    def tasks():
+    def tasks(request: Request):
         """列出本机已创建任务。"""
-        return {"tasks": store.list_tasks()}
+        owned = store.accounts.owned(request.state.who) if v5 else None
+        return {"tasks": [t for t in store.list_tasks() if owned is None or owned.get(t["id"]) == "live"]}
 
     @application.post("/api/tasks")
-    async def create_task(title: str = Form(...), instructions: str = Form(""), min_chars: int = Form(10000),
+    async def create_task(request: Request, title: str = Form(...), instructions: str = Form(""),
+                          min_chars: int = Form(10000), max_tokens: int | None = Form(None),
                           requirements_file: str = Form(""), files: list[UploadFile] = File(...)):
         """分块接收材料；要求文件由用户显式指定，其他材料默认为参考来源。"""
         title = title.strip()
@@ -245,7 +270,8 @@ def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClien
             raise ValueError("上传文件不能重名")
         if requirements_file and requirements_file not in names:
             raise ValueError("指定的要求文件不在本次上传列表中")
-        task = store.create(title, instructions, min_chars)
+        identity = {"owner": request.state.who.id, "budget": max_tokens} if v5 else {}
+        task = store.create(title, instructions, min_chars, **identity)
         root, total = store.run_dir(task["id"]), 0
         try:
             # 逐块累计单文件与本次总量，在解析器接触内容前先完成格式和展开体积校验。
@@ -363,7 +389,7 @@ def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClien
             """连接关闭即退出；空闲发送注释心跳避免中间层断开。"""
             nonlocal cursor
             yield "event: update\ndata: {}\n\n"
-            while not await request.is_disconnected():
+            while not await request.is_disconnected() and session_valid(request):
                 batch = store.events(run_id, after=cursor)
                 for event in batch:
                     cursor = event["id"]

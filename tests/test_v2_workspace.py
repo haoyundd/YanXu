@@ -4,6 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 from hashlib import sha256
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,7 +14,9 @@ from fastapi.testclient import TestClient
 
 from app.backend.agent.revision import merge_manual
 from app.backend.main import create_app
+from app.backend.storage import V5Store
 import test_app_research_v5 as fixture
+from auth_support import signed_in
 
 
 def upload(client, text=fixture.SOURCE_TEXT):
@@ -39,12 +42,26 @@ def register_evidence(app, tid, evidence):
     evidence.update(evidence_id=source["blocks"][0]["block_id"], source_id=source["source_id"])
 
 
+def archive_before_accounts(store, vault):
+    """仅复制合成任务的旧表和任务目录，模拟不带账号系统的真实旧版存档。"""
+    copy = V5Store(vault)
+    with store.connect() as src, copy.connect() as dest:
+        for name in ("tasks", "events", "worker_runs", "revision_requests"):
+            rows = src.execute("SELECT * FROM " + name).fetchall()
+            if rows:
+                marks = ",".join("?" for _ in rows[0])
+                dest.executemany(f"INSERT INTO {name} VALUES({marks})", rows)
+    shutil.copytree(store.root / "runs", copy.root / "runs")
+    return copy
+
+
 class WorkspaceTests(unittest.TestCase):
     def test_graph_questions_reuse_only_the_selected_record(self):
         """材料、研究发现与审阅节点逐类提问，混合定位、伪造节点和跨历史版本均要拒绝。"""
         with tempfile.TemporaryDirectory() as root:
             app, evidence = local_app(root)
             with TestClient(app) as client:
+                signed_in(client)
                 tid = upload(client)
                 register_evidence(app, tid, evidence)
                 task = f"/api/tasks/{tid}"
@@ -79,6 +96,7 @@ class WorkspaceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             app, evidence = local_app(root)
             with TestClient(app) as client:
+                signed_in(client)
                 tid = upload(client)
                 register_evidence(app, tid, evidence)
                 base = f"/api/workspace/{tid}"
@@ -155,14 +173,17 @@ class WorkspaceTests(unittest.TestCase):
     def test_archives_are_read_only_and_isolated(self):
         """只读打开独立任务库，不能排队或修改要求。校验文件不一致时拒绝回查。"""
         with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as vault:
-            old, evidence = local_app(vault)
+            old, evidence = local_app(Path(vault) / "source")
             old_client = TestClient(old)
+            signed_in(old_client)
             tid = upload(old_client)
             register_evidence(old, tid, evidence)
-            db = old.state.store.database
+            archive = archive_before_accounts(old.state.store, vault)
+            db = archive.database
             digest = sha256(db.read_bytes()).hexdigest()
             app = create_app(root, archive_roots=[vault, vault])
             with TestClient(app) as client:
+                signed_in(client)
                 tasks = client.get("/api/workspace").json()["tasks"]
                 self.assertEqual(len(tasks), 1)
                 self.assertTrue(tasks[0]["readonly"])
@@ -176,7 +197,7 @@ class WorkspaceTests(unittest.TestCase):
                 self.assertEqual(client.get(route + "/materials/" + evidence["source_id"]).json()["count"], 1)
                 self.assertNotIn("relative_path", client.get(route).text)
                 self.assertEqual(client.get(route + "/evidence/unknown").status_code, 404)
-                (old.state.store.run_dir(tid) / "materials" / "source.docx").write_bytes(b"changed")
+                (archive.run_dir(tid) / "materials" / "source.docx").write_bytes(b"changed")
                 self.assertEqual(client.get(url).status_code, 422)
                 self.assertEqual(sha256(db.read_bytes()).hexdigest(), digest)
                 self.assertFalse(app.state.store.list_tasks())
@@ -184,8 +205,9 @@ class WorkspaceTests(unittest.TestCase):
     def test_review_handoff_is_bound_to_archived_word(self):
         """审阅交付必须有同任务、同修订、同摘要的副本，不能把原任务或正式门控改为完成。"""
         with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as vault:
-            old, evidence = local_app(vault)
+            old, evidence = local_app(Path(vault) / "source")
             with TestClient(old) as client:
+                signed_in(client)
                 tid = upload(client)
                 register_evidence(old, tid, evidence)
                 client.post(f"/api/tasks/{tid}/start").raise_for_status()
@@ -195,8 +217,11 @@ class WorkspaceTests(unittest.TestCase):
                 word = old.state.bridge.delivery_path(tid)
                 body = word.read_bytes()
             revision = record["revision"]
-            before = sha256(old.state.store.database.read_bytes()).digest()
+            archive = archive_before_accounts(old.state.store, vault)
+            word = archive.run_dir(tid) / word.relative_to(old.state.store.run_dir(tid))
+            before = sha256(archive.database.read_bytes()).digest()
             with TestClient(create_app(home, archive_roots=[vault])) as client:
+                signed_in(client)
                 base = f"/api/workspace/{tid}"
 
                 def check(expected):
@@ -222,7 +247,7 @@ class WorkspaceTests(unittest.TestCase):
                 word.write_bytes(b"replaced")
                 check(False)
                 self.assertEqual(client.get(base + "/download").status_code, 404)
-                self.assertEqual(before, sha256(old.state.store.database.read_bytes()).digest())
+                self.assertEqual(before, sha256(archive.database.read_bytes()).digest())
 
     def test_merge_blocks_overreach(self):
         """段落、章节和新增编号的边界都由宿主校验，模型提示不是权限机制。"""

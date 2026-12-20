@@ -71,6 +71,9 @@ class PersistentWorker:
         """只在首次取得互斥锁时恢复中断记录，避免看守进程重排其他 Worker 的工作。"""
         if self._lock.handle is not None:
             return True
+        if self.store.accounts is not None and not self.store.accounts.initialized():
+            # 首次绑定与旧队列处理在一个事务中完成，之前不恢复任何中断运行。
+            return False
         if not self._lock.acquire():
             return False
         try:

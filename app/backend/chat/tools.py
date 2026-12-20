@@ -244,8 +244,12 @@ class LocalAnswer:
         if limits.get("max_tokens") is not None:
             remaining = max(0, limits["max_tokens"] - u.get("tokens", 0) - u.get("reserved_tokens", 0))
             values.append(f"科研可用余额约 {remaining:,} Token。单次请求还需要预留输出空间。")
-        values.append(f"**研序对话**　{a['calls']} / {a['max_calls']} 次调用，"
-                      f"已结算 {a['tokens']:,} / {a['max_tokens']:,} Token。")
+        if a.get("shared"):
+            values.append(f"**研序对话**　{a['calls']} 次调用，已结算 {a['tokens']:,} Token。"
+                          "模型解读与研究共用个人额度，不占本项研究预算。")
+        else:
+            values.append(f"**研序对话**　{a['calls']} / {a['max_calls']} 次调用，"
+                          f"已结算 {a['tokens']:,} / {a['max_tokens']:,} Token。")
         if a["unsettled"]:
             values.append(f"另有 {a['unsettled']} 次未收到完整回执，暂留 {a['reserved']:,} Token。")
         return "\n\n".join(values)

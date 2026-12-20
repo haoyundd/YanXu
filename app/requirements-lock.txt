@@ -3,6 +3,8 @@ annotated-doc==0.0.7
 annotated-types==0.8.0
 anthropic==2.18.0
 anyio==4.16.0
+argon2-cffi==25.1.0
+argon2-cffi-bindings==25.1.0
 attrs==26.1.0
 bracex==3.2.4
 certifi==2026.11.20

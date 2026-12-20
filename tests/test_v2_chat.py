@@ -14,6 +14,7 @@ from app.backend.chat.context import Question, Selection, checked_selection
 from app.backend.chat.storage import ChatStore, MAX_TOKENS
 from app.backend.main import create_app
 from test_v2_workspace import upload
+from auth_support import signed_in
 
 
 class StreamModel:
@@ -38,6 +39,7 @@ class ChatApiTests(unittest.TestCase):
         self.factory = Mock(return_value=self.fake)
         self.app = create_app(temp.name, chat_model_factory=self.factory)
         self.client = self.enterContext(TestClient(self.app))
+        signed_in(self.client, quota=MAX_TOKENS)
         self.tid = upload(self.client)
         self.route = "/api/tasks/" + self.tid
         self.cid = self.client.post(self.route + "/conversations").json()["id"]

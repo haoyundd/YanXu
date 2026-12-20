@@ -74,6 +74,9 @@ def _protect(data: bytes, decrypt: bool = False) -> bytes:
 class Store:
     """保存任务外壳和追加事件；不另存一份科研审计结论。"""
 
+    # 只有 Web 实例绑定账号服务。独立的离线评测和只读档案不使用平台账号。
+    accounts = None
+
     def __init__(self, root: Path | str | None = None, *, recover_on_start: bool = True,
                  database_name: str = "tasks.sqlite3"):
         """初始化目录与表结构，异常退出的运行在下次启动时标记为可恢复。"""
@@ -117,13 +120,20 @@ class Store:
         identifier = uuid.uuid4().hex
         return self._create_task(identifier, title, instructions, min_chars, {})
 
-    def _create_task(self, identifier: str, title: str, instructions: str, min_chars: int, identity: dict) -> dict:
+    def _create_task(self, identifier: str, title: str, instructions: str, min_chars: int, identity: dict,
+                     *, owner: str | None = None, budget: int | None = None) -> dict:
         """在创建工作区时同步登记任务身份，避免对外暴露不完整的任务行。"""
         task = {"id": identifier, "title": title, "instructions": instructions, "min_chars": min_chars,
                 "status": "ready", "stage": "materials", "created_at": now(), "updated_at": now(),
                 "usage": {"calls": 0, "tokens": 0}, "source_count": 0, "error": None, **identity}
-        (self.run_dir(identifier) / "materials").mkdir(parents=True)
         with self.connect() as connection:
+            if self.accounts is not None:
+                # 归属、预算和任务行一起提交，越权请求或额度不足不落任务和文件。
+                connection.execute("BEGIN IMMEDIATE")
+                limit = self.accounts.quota.register(connection, identifier, owner, budget)
+                task["run_settings"] = {**{k: v for k, v in self.settings().items() if k in DEFAULTS},
+                                        "max_tokens": limit}
+            (self.run_dir(identifier) / "materials").mkdir(parents=True)
             connection.execute("INSERT INTO tasks VALUES (?,?)", (identifier, json.dumps(task, ensure_ascii=False)))
         return task
 
@@ -229,11 +239,16 @@ FINAL_STATUSES = {"paused", "waiting_human", "review", "incomplete", "completed"
 class V5Store(Store):
     """保存新版独立的任务、执行版本和可恢复队列。科研成果继续存放在任务目录。"""
 
-    def __init__(self, root: Path | str | None = None):
-        """初始化新版数据库，只有取得 Worker 文件锁的进程才能恢复运行中记录。"""
+    @staticmethod
+    def data_root(root: Path | str | None = None) -> Path:
+        """升级前先定位原库，确保备份与实际打开的数据目录一致。"""
         default = (Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "ResearchConsoleV5"
                    if sys.platform == "win32" else Path(__file__).resolve().parents[1] / ".runtime-v5")
-        super().__init__(root or os.environ.get("RESEARCH_APP_V5_DATA", default), recover_on_start=False,
+        return Path(root or os.environ.get("RESEARCH_APP_V5_DATA", default)).resolve()
+
+    def __init__(self, root: Path | str | None = None):
+        """初始化新版数据库，只有取得 Worker 文件锁的进程才能恢复运行中记录。"""
+        super().__init__(self.data_root(root), recover_on_start=False,
                          database_name="tasks-v5.sqlite3")
         with self.connect() as connection:
             connection.executescript("""
@@ -249,13 +264,14 @@ class V5Store(Store):
                     PRIMARY KEY(task_id, proposal_id));
             """)
 
-    def create(self, title: str, instructions: str, min_chars: int) -> dict:
+    def create(self, title: str, instructions: str, min_chars: int, *,
+               owner: str | None = None, budget: int | None = None) -> dict:
         """创建稳定的任务和图线程身份，首次真正开始工作时再分配 Run。"""
         task_id = uuid.uuid4().hex
         return self._create_task(task_id, title, instructions, min_chars, {
             "task_id": task_id, "thread_id": uuid.uuid4().hex, "run_id": None, "attempt": 0,
             "interrupt": None, "resume_input": None,
-        })
+        }, owner=owner, budget=budget)
 
     def _task_event(self, connection: sqlite3.Connection, task: dict, kind: str, message: str, details: dict) -> None:
         """由宿主关联任务、执行版本和图线程，其他事件字段由调用方提供。"""
@@ -359,6 +375,20 @@ class V5Store(Store):
         with self.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             task = self._get_task(connection, task_id)
+            if self.accounts is not None:
+                from .quota import active_owner, balance
+                uid = active_owner(connection, task_id)
+                required = max(1, task.get("required_tokens") or 0)
+                if balance(connection, uid)["available"] < required:
+                    raise ValueError("个人额度不足，请联系管理员追加额度后手动继续")
+                limit = (task.get("run_settings") or {}).get("max_tokens")
+                used = task["usage"]["tokens"] + task["usage"].get("reserved_tokens", 0)
+                if limit is not None and limit - used < required:
+                    raise ValueError("单项预算不足，请先调整研究预算")
+                task.pop("required_tokens", None)
+                # 仍要走显式重试的工作包重建逻辑，沿用任务自己的上限。
+                if retry_limits is not None and task.get("run_settings"):
+                    retry_limits = task["run_settings"]
             if proposal:
                 existing = self.revision_receipt(connection, task_id, proposal)
                 if existing:
@@ -427,6 +457,13 @@ class V5Store(Store):
                 return None
             task_id, run_id, attempt = row
             task = self._get_task(connection, task_id)
+            if self.accounts is not None:
+                from .quota import active_owner, QuotaStop
+                try:
+                    active_owner(connection, task_id)
+                except QuotaStop:
+                    self._transition(connection, task, "paused", "paused", "账号已停用或归属待确认")
+                    return None
             connection.execute("""
                 UPDATE worker_runs SET attempt=?, started_at=COALESCE(started_at, ?) WHERE run_id=?
             """, (attempt + 1, now(), run_id))
@@ -519,5 +556,11 @@ class V5Store(Store):
                 elif task["status"] == "cancelling":
                     self._transition(connection, task, "cancelled", "cancelled", "服务停止后已确认取消",
                                      interrupt=None, resume_input=None)
+                elif self.accounts is not None and connection.execute(
+                        """SELECT 1 FROM quota_requests WHERE task_id=? AND kind='research'
+                        AND tokens IS NULL LIMIT 1""", (task_id,)).fetchone():
+                    self._transition(connection, task, "paused", "paused", "上次调用尚未结算，等待本人继续",
+                                     error="上次调用缺少用量回执，已保留预留量，请核对后手动继续",
+                                     error_type="unsettled")
                 else:
                     self._transition(connection, task, "queued", "recovered", "中断任务已重新排队，将从检查点继续")

@@ -44,6 +44,8 @@ class ChatService:
         self.workspace = workspace
         self.live = workspace.catalog.store
         self.store = ChatStore(self.live.root)
+        if self.live.accounts is not None:
+            self.store.ledger = self.live.accounts.quota
         self.factory = model_factory
         self.running: dict[str, Turn] = {}
 
@@ -179,7 +181,7 @@ class ChatService:
             status = "failed"
             message = str(exc)
             # 不把供应商返回的异常、凭据或内部绝对路径回显到聊天记录。
-            t.output["error"] = (message if message.startswith(("尚未配置 DeepSeek", "本任务的对话模型余额不足"))
+            t.output["error"] = (message if message.startswith(("尚未配置 DeepSeek", "本任务的对话模型余额不足", "个人额度不足"))
                                  else "无法核实本轮材料或完成模型解读，请检查原件和本机配置")
         except Exception:
             status = "failed"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager, closing
 from dataclasses import dataclass
+from hashlib import sha256
 import os
 from pathlib import Path
 import re
@@ -64,6 +65,14 @@ class Entry:
         return self.origin != "workspace"
 
     @property
+    def source_key(self) -> str:
+        """目录来自服务器索引，数据库来源变化时不能沿用同一任务编号的旧授权。"""
+        if not self.readonly:
+            return "live"
+        path = os.path.normcase(str(self.store.database.resolve()))
+        return sha256(path.encode("utf-8")).hexdigest()
+
+    @property
     def legacy(self) -> bool:
         return self.origin == "legacy"
 
@@ -71,7 +80,7 @@ class Entry:
         """不将内部队列参数、修订指令副本及本地绝对路径送往任务列表。"""
         fields = ("id", "task_id", "title", "created_at", "updated_at", "source_count", "min_chars",
                   "usage", "status", "stage", "error", "error_type", "run_id", "thread_id",
-                  "active_seconds", "runtime_seconds", "interrupt", "attempt")
+                  "active_seconds", "runtime_seconds", "interrupt", "attempt", "error_type", "required_tokens")
         return {**{k: task[k] for k in fields if k in task}, "origin": self.origin,
                 "archive_label": self.label, "readonly": self.readonly}
 
@@ -101,6 +110,7 @@ class Catalog:
         self.store = store
         self.roots = [Path(p).resolve() for p in roots]
         self._entries: dict[str, Entry] = {}
+        self._conflicts: set[str] = set()
         self._recent: list[dict] = []
         self._lock = threading.RLock()
         self._until = 0.0
@@ -128,7 +138,7 @@ class Catalog:
         with self._lock:
             if not force and time.monotonic() < self._until:
                 return
-            entries, recent, skipped = {}, [], 0
+            entries, recent, skipped, conflicts = {}, [], 0, set()
             for path in dict.fromkeys(self._candidates()):
                 old = path.name == "tasks.sqlite3"
                 origin = "legacy" if old else "archive"
@@ -137,9 +147,16 @@ class Catalog:
                     label = "旧版工作台 · " + label
                 try:
                     reader = ArchiveStore(path)
+                    # 已有账号归属的数据库不可当作单用户旧档案认领，避免跨工作台导入他人数据。
+                    with reader.connect() as source:
+                        if source.execute("SELECT 1 FROM sqlite_master WHERE name='task_owners'").fetchone():
+                            continue
                     for task in reader.list_tasks():
                         tid = task["id"]
-                        if not re.fullmatch(r"[0-9a-f]{32}", tid) or tid in entries:
+                        if not re.fullmatch(r"[0-9a-f]{32}", tid):
+                            continue
+                        if tid in entries:
+                            conflicts.add(tid)
                             continue
                         entry = Entry(reader, tid, origin, label)
                         if not entry.folder.is_dir():
@@ -150,13 +167,24 @@ class Catalog:
                 except (OSError, sqlite3.Error, KeyError, ValueError, TypeError):
                     skipped += 1
             self._entries, self._recent, self.unavailable = entries, recent, skipped
+            self._conflicts = conflicts
             self._until = time.monotonic() + 30
 
-    def tasks(self, *, refresh=False):
+    def archive_sources(self, *, refresh=False) -> dict[str, str]:
+        """首次设置记录当时可确定的档案来源，以后新发现的档案默认不可见。"""
+        with self._lock:
+            self.refresh(force=refresh)
+            return {tid: "conflict" if tid in self._conflicts else entry.source_key
+                    for tid, entry in self._entries.items()}
+
+    def tasks(self, *, refresh=False, owned: dict | None = None):
         """历史与本地只在列表上合并，不迁移任务、运行身份或密钥。"""
         self.refresh(force=refresh)
-        live = {t["id"]: Entry(self.store, t["id"]).present(t) for t in self.store.list_tasks()}
-        return sorted([*live.values(), *(t for t in self._recent if t["id"] not in live)],
+        live = {t["id"]: Entry(self.store, t["id"]).present(t) for t in self.store.list_tasks()
+                if owned is None or owned.get(t["id"]) == "live"}
+        sources = self.archive_sources() if owned is not None else {}
+        return sorted([*live.values(), *(t for t in self._recent if t["id"] not in live
+                      and (owned is None or (t["id"] in owned and owned[t["id"]] == sources.get(t["id"]))))],
                       key=lambda t: t.get("updated_at", ""), reverse=True)
 
     def entry(self, task_id: str) -> Entry:
@@ -168,6 +196,6 @@ class Catalog:
             return Entry(self.store, task_id)
         except KeyError:
             self.refresh()
-            if task_id not in self._entries:
+            if task_id not in self._entries or task_id in self._conflicts:
                 raise KeyError("没有找到当前研究档案") from None
             return self._entries[task_id]

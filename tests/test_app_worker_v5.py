@@ -100,6 +100,8 @@ class WorkerStoreTests(unittest.TestCase):
         self.store.finish(other, other_run, "completed")
 
         with TestClient(create_app(self.store.root)) as client:
+            from auth_support import signed_in
+            signed_in(client)
             trace = f"/api/tasks/{task_id}/trace"
             self.assertEqual(len(client.get(trace, params={"limit": 1}).json()["events"]), 1)
             response = client.get(trace + "/usage")
