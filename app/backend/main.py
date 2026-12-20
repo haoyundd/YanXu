@@ -140,7 +140,7 @@ def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClien
         from .chat.routes import chat_router
         from .chat.service import ChatService
         from .workspace import Workspace
-        from .workspace_routes import workspace_router
+        from .workspace_routes import export_trace, workspace_router
 
         # 自定义数据目录（含离线测试、评测）默认与本机真实历史隔离。
         if archive_roots is None:
@@ -522,26 +522,10 @@ def create_app(data_root: Path | str | None = None, client_factory=DeepSeekClien
             return {"phase_usage": store.phase_usage(task_id)}
 
         @application.get("/api/tasks/{run_id}/trace/export")
-        def trace_export(run_id: str):
+        def trace_export(run_id: str, request: Request):
             """按本次导出时的事件上界流式下载 NDJSON。"""
             store.get(run_id)
-            latest = store.events(run_id, limit=1)
-            stop = latest[0]["id"] if latest else 0
-
-            def lines():
-                """分页读事件以控制导出的内存占用。"""
-                cursor = 0
-                while cursor < stop:
-                    rows = store.events(run_id, after=cursor)
-                    if not rows:
-                        break
-                    for event in rows:
-                        if event["id"] > stop:
-                            return
-                        yield json.dumps(event, ensure_ascii=False) + "\n"
-                    cursor = rows[-1]["id"]
-            return StreamingResponse(lines(), media_type="application/x-ndjson",
-                                     headers={"Content-Disposition": 'attachment; filename="yanxu-trace.ndjson"'})
+            return export_trace(request, store, run_id)
 
     frontend = PROJECT_ROOT / "app" / "frontend" / "dist"
     if (frontend / "assets").is_dir():

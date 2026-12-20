@@ -175,6 +175,45 @@ class AccountTests(unittest.TestCase):
         self.assertEqual(len(self.a.get(task + "/conversations").json()["conversations"]), 1)
         self.assertEqual(session(self.a)["quota"]["available"], 3_000_000)
 
+    def test_trace_export_pages_are_session_bound(self):
+        """逐页导出需要保持会话。其他账号、旧会话均不得使用已保存的下载链接。"""
+        tid = create(self.a).raise_for_status().json()["id"]
+        for _ in range(109):
+            self.store.event(tid, "test", "导出分页测试")
+        events = self.store.events(tid, after=0, limit=500)
+        self.assertGreater(len(events), 100)
+        urls = [f"/api/{area}/{tid}/trace/export" for area in ("workspace", "tasks")]
+        for url in urls:
+            result = self.a.get(url).raise_for_status()
+            self.assertIn("no-store", result.headers["cache-control"])
+            self.assertEqual([json.loads(line) for line in result.iter_lines()], events)
+        self.a.post("/api/auth/logout").raise_for_status()
+        for url in urls:
+            self.assertEqual(self.a.get(url).status_code, 401)
+            self.assertEqual(self.admin.get(url).status_code, 404)
+
+    def test_low_balance_default_and_no_deductions_for_reading(self):
+        """小额用户只按余额设置上限，错误输入不留半成品，余额为零仍可回查已上传材料。"""
+        uid = self.add_user()
+        path = f"/api/admin/users/{uid}/grants"
+        self.admin.post(path, json={"operation": uuid4().hex, "amount": 1_000}).raise_for_status()
+        for budget in [0, -1, 1001]:
+            self.assertEqual(create(self.b, budget=budget).status_code, 422)
+        self.assertEqual(self.b.get("/api/tasks").json()["tasks"], [])
+        tid = create(self.b).raise_for_status().json()["id"]
+        self.assertEqual(self.store.get(tid)["run_settings"]["max_tokens"], 1_000)
+        self.assertEqual(session(self.b)["quota"]["available"], 1_000)
+        rid = uuid4().hex
+        self.ledger.reserve(tid, rid, "chat", 1_000)
+        self.ledger.settle(rid, 1_000)
+        self.assertEqual(session(self.b)["quota"]["available"], 0)
+        self.assertEqual(self.b.post(f"/api/tasks/{tid}/start").status_code, 422)
+        sid = self.app.state.bridge.corpus(tid)["sources"][0]["source_id"]
+        page = self.b.get(f"/api/workspace/{tid}/materials/{sid}").raise_for_status().json()
+        self.assertIn("12 米", page["blocks"][0]["text"])
+        self.assertEqual(session(self.b)["quota"]["available"], 0)
+        self.assertEqual(self.store.get(tid)["status"], "ready")
+
     def test_change_and_concurrent_recovery(self):
         """新恢复码代替旧码，两个窗口同时使用同一恢复码只有一个成功。"""
         fresh = self.a.post("/api/auth/password", json={"current": PERSONAL_PASSWORD}).json()["recovery"]

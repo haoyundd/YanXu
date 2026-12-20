@@ -10,6 +10,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from .account_routes import session_valid
 from .archives import read_database
 from .research.run_store import RunStore
 from .research.service import ResearchService, validate
@@ -135,6 +136,26 @@ def download_word(snap: Snapshot, revision: int | None):
                     headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(name)})
 
 
+def export_trace(request: Request, store, tid: str) -> StreamingResponse:
+    """两个导出入口共用同一个快照上界，每次读取下一页之前重新核对会话。"""
+    latest = store.events(tid, limit=1)
+    stop = latest[0]["id"] if latest else 0
+
+    def lines():
+        cursor = 0
+        while cursor < stop and session_valid(request):
+            rows = store.events(tid, after=cursor, limit=100)
+            if not rows:
+                return
+            for event in rows:
+                if event["id"] > stop:
+                    return
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+            cursor = rows[-1]["id"]
+    return StreamingResponse(lines(), media_type="application/x-ndjson",
+                             headers={"Content-Disposition": 'attachment; filename="yanxu-trace.ndjson"'})
+
+
 def workspace_router(workspace: Workspace) -> APIRouter:
     """列表仅送任务摘要，读取报告与工具页时再加载对应数据。"""
     router = APIRouter(prefix="/api/workspace")
@@ -219,24 +240,8 @@ def workspace_router(workspace: Workspace) -> APIRouter:
         return {"phase_usage": [] if entry.legacy else entry.store.phase_usage(tid)}
 
     @router.get("/{tid}/trace/export")
-    def export(tid: str):
+    def export(tid: str, request: Request):
         """复用任务已脱敏的事件存储，冻结分页上界，不加入聊天或原件。"""
-        store = catalog.entry(tid).store
-        last = store.events(tid, limit=1)
-        stop = last[0]["id"] if last else 0
-
-        def lines():
-            cursor = 0
-            while cursor < stop:
-                events = store.events(tid, after=cursor)
-                if not events:
-                    break
-                for item in events:
-                    if item["id"] > stop:
-                        return
-                    yield json.dumps(item, ensure_ascii=False) + "\n"
-                cursor = events[-1]["id"]
-        return StreamingResponse(lines(), media_type="application/x-ndjson",
-                                 headers={"Content-Disposition": 'attachment; filename="yanxu-trace.ndjson"'})
+        return export_trace(request, catalog.entry(tid).store, tid)
 
     return router

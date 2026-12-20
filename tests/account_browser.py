@@ -40,12 +40,26 @@ def verify():
         material.add_paragraph(SOURCE_TEXT)
         material.save(root / "sample.docx")
 
+        class ControlledResearchModel(ScriptedResearchModel):
+            """让首次调用停在确定的执行位置，便于浏览器验证退出和事件流关闭。"""
+            def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+                if not (root / "continue").exists():
+                    (root / "model-started").touch()
+                    until = time.monotonic() + 40
+                    while not (root / "continue").exists():
+                        if time.monotonic() > until:
+                            raise TimeoutError("浏览器未完成退出检查")
+                        time.sleep(.05)
+                else:
+                    (root / "next-call").touch()
+                return super()._generate(messages, stop=stop, run_manager=run_manager, **kwargs)
+
         def scripted(key, settings):
             """只取本次合成任务的原件定位，所有业务约束仍由正式执行器检查。"""
             assert not key
             task = next(t for t in app.state.store.list_tasks() if t["status"] == "running")
             source = app.state.bridge.corpus(task["id"])["sources"][0]
-            return ScriptedResearchModel(source_id=source["source_id"], evidence_id=source["blocks"][0]["block_id"])
+            return ControlledResearchModel(source_id=source["source_id"], evidence_id=source["blocks"][0]["block_id"])
 
         app = main.create_app(root / "runtime", model_factory=scripted, chat_model_factory=lambda *_: StreamModel())
         listener.bind(("127.0.0.1", 0))
@@ -62,10 +76,12 @@ def verify():
             env = {**os.environ, "YX_BASE": f"http://127.0.0.1:{port}", "YX_DIR": temp,
                    "YX_SETUP": app.state.accounts.issue_setup(), "YX_OUT": str(output)}
             subprocess.run(["node", str(ROOT / "tests/account_browser.cjs")], check=True, env=env, timeout=240)
-            word = Document(root / "download.docx")
-            assert REPORT_TEXT[:15] in "".join(p.text for p in word.paragraphs)
-            print("Word 下载已回读，正文与合成报告一致")
+            for name in ("download.docx", "mobile.docx"):
+                word = Document(root / name)
+                assert REPORT_TEXT[:15] in "".join(p.text for p in word.paragraphs)
+            print("两位研究者的 Word 下载均已回读，正文与合成报告一致")
         finally:
+            (root / "continue").touch()
             server.should_exit = True
             thread.join(timeout=20)
             if thread.is_alive():
