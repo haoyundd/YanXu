@@ -6,7 +6,7 @@ export type Row = Record<string, any>;
 export type Task = {
   id:string; task_id?:string; run_id?:string|null; thread_id?:string; title:string;
   status:string; stage:string; created_at:string; updated_at:string; source_count:number;
-  error?:string; error_type?:string; usage:{calls:number;tokens:number}; min_chars:number;
+  error?:string; error_type?:string; required_tokens?:number; usage:{calls:number;tokens:number;reserved_tokens?:number}; min_chars:number;
   active_seconds?:number; runtime_seconds?:number; interrupt?:Row|null; instructions?:string;
   readonly:boolean; origin:'workspace'|'archive'|'legacy'; archive_label:string; run_settings?:Row; review_delivered?:boolean;
 };
@@ -75,9 +75,30 @@ export const relations:Record<string,string> = {
   qualifies:'条件限定',background:'相关背景',related:'相关',context:'上下文'
 };
 
+// 会话令牌由浏览器的 HttpOnly Cookie 保管。仅在内存中保存防伪令牌和偏好命名空间。
+let csrf='', viewer='', epoch=0;
+export function bindSession(id:string,token:string) {
+  if(viewer!==id||csrf!==token)epoch++;
+  viewer=id;csrf=token;
+}
+export const csrfToken=()=>csrf;
+export function checkSession(status:number){
+  if(status===401||status===403)window.dispatchEvent(new Event('yanxu-session'));
+}
+export function refreshQuota(){window.dispatchEvent(new Event('yanxu-session'));}
+export async function transfer(url:string,init:RequestInit={}){
+  const headers=new Headers(init.headers);
+  if(!['GET','HEAD'].includes((init.method||'GET').toUpperCase()))headers.set('X-Yanxu-CSRF',csrf);
+  const before=epoch;
+  const response=await fetch(url,{...init,headers,credentials:'same-origin',cache:'no-store'});
+  if(epoch!==before)throw new Error('账号已切换，请重新操作');
+  if(!url.startsWith('/api/auth/'))checkSession(response.status);
+  return response;
+}
+
 // 所有请求统一呈现可操作的业务错误，不回显内部异常或请求内容。
 export async function api<T=Row>(url:string,init?:RequestInit):Promise<T>{
-  const response=await fetch(url,init);
+  const response=await transfer(url,init);
   const value=await response.json().catch(()=>({detail:'服务响应无法读取，请刷新后重试'}));
   if(!response.ok)throw new Error(typeof value.detail==='string'?value.detail:'请求未成功，请刷新后重试');
   return value as T;
@@ -104,10 +125,12 @@ export function useData<T=Row>(url?:string,tick:number|string=0){
 
 // 本机只保存界面偏好、任务标识和滚动位置，不存正文、对话文本或任何模型密钥。
 export function remembered<T>(key:string,fallback:T):T {
-  try{return JSON.parse(localStorage.getItem('yx.v2.'+key)??'null')??fallback;}catch{return fallback;}
+  if(!viewer)return fallback;
+  try{return JSON.parse(localStorage.getItem('yx.v2.'+viewer+'.'+key)??'null')??fallback;}catch{return fallback;}
 }
 export function remember(key:string,value:unknown){
-  try{localStorage.setItem('yx.v2.'+key,JSON.stringify(value));}catch{/* 隐私浏览下仍可临时使用工作台 */}
+  if(!viewer)return;
+  try{localStorage.setItem('yx.v2.'+viewer+'.'+key,JSON.stringify(value));}catch{/* 隐私浏览下仍可临时使用工作台 */}
 }
 export function usePreference<T>(key:string,initial:T){
   const [v,set]=useState<T>(()=>remembered(key,initial));

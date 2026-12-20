@@ -1,6 +1,6 @@
-import {useEffect, useRef, useState} from 'react';
-import {ArrowLeft, ArrowRight, Check, CircleHelp, FileText, FolderOpen, KeyRound, LoaderCircle, Settings2, UploadCloud, X} from 'lucide-react';
-import {Confirm, Modal, Panel, api, format, send} from './ui';
+import {useRef, useState} from 'react';
+import {ArrowLeft, ArrowRight, Check, FileText, FolderOpen, LoaderCircle, UploadCloud, X} from 'lucide-react';
+import {Modal, format, csrfToken, checkSession} from './ui';
 import type {Global, Row, Task} from './ui';
 
 const templates=[
@@ -23,10 +23,16 @@ function upload(form:FormData,update:(percentage:number)=>void){
   return new Promise<Task>((resolve,reject)=>{
     const xhr=new XMLHttpRequest();
     xhr.open('POST','/api/tasks');
+    const token=csrfToken();
+    xhr.setRequestHeader('X-Yanxu-CSRF',token);
     xhr.responseType='json';
     xhr.upload.onprogress=e=>{if(e.lengthComputable)update(Math.floor(100*e.loaded/e.total));};
-    xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve(xhr.response):
-      reject(new Error(xhr.response?.detail||'解析失败，请检查文件类型和可读内容'));
+    xhr.onload=()=>{
+      if(token!==csrfToken()){reject(new Error('账号已切换'));return;}
+      checkSession(xhr.status);
+      if(xhr.status>=200&&xhr.status<300)resolve(xhr.response);
+      else reject(new Error(xhr.response?.detail||'解析失败，请检查文件类型和可读内容'));
+    };
     xhr.onerror=()=>reject(new Error('连接中断，请先在工作台确认是否创建成功'));
     xhr.send(form);
   });
@@ -52,6 +58,9 @@ export function CreateResearch({go,settings,refresh,close}:Global&{close:()=>voi
   const [busy,progress]=useState<number|null>(null);
   const [error,fail]=useState('');
   const [goal,set]=useState<Row>({title:'',instructions:'',min_chars:10000});
+  const [cap,setCap]=useState<string>();
+  const available=settings?.available??0;
+  const budget=cap??String(Math.min(available,settings?.max_tokens??3000000));
   const total=files.reduce((a,b)=>a+b.size,0);
   const problem=files.length>30?'最多上传 30 份材料':total>80*1048576?'总大小超过 80 MB':
     !files.length?'':files.length===1&&requirement?'请另加一份参考材料，任务要求不能作为事实证据':'';
@@ -74,6 +83,7 @@ export function CreateResearch({go,settings,refresh,close}:Global&{close:()=>voi
     const form=new FormData();
     for(const [key,value] of Object.entries(goal))form.set(key,String(value));
     form.set('requirements_file',requirement);
+    form.set('max_tokens',budget);
     files.forEach(f=>form.append('files',f));
     progress(0);
     try{
@@ -101,7 +111,12 @@ export function CreateResearch({go,settings,refresh,close}:Global&{close:()=>voi
           <h3>{goal.title}</h3><p>{goal.instructions||'按提供的参考材料撰写有证据的综述。'}</p>
           <div className="summary-line">{files.length-(requirement?1:0)} 份参考材料 · 至少 {format(Number(goal.min_chars))} 个正文汉字</div>
           <details><summary>核对材料清单</summary>{files.map(f=><p key={f.name}>{f.name}{requirement===f.name?'（任务要求）':''}</p>)}</details>
-          <h4>正式研究预算</h4><Budget settings={settings}/>
+          <label className="field">单项研究预算（Token）
+            <input aria-label="单项研究预算" required type="number" min={1} max={available} step={1} value={budget} onChange={e=>setCap(e.target.value)}/>
+            <small>个人可用 {format(available)} Token。创建时不扣费，实际调用按用量结算。</small>
+          </label>
+          {!available&&<p className="problem">当前没有可用额度，请联系管理员追加。</p>}
+          <Budget settings={settings&&{...settings,max_tokens:Number(budget)}}/>
           <p>研究规划 → 取证 → 写作 → 独立审阅 → 修订与交付</p>
           <div className="notice">这一步只创建任务并在本机解析原件。可先浏览材料、询问研序助手，再确认启动研究。</div>
         </div>}
@@ -109,60 +124,8 @@ export function CreateResearch({go,settings,refresh,close}:Global&{close:()=>voi
         {busy!==null&&<div role="status"><progress max={100} value={busy}/>{busy===100?'上传完成，正在解析…':'上传中 '+busy+'%'}</div>}
       </div>
       <footer className="actions"><button type="button" disabled={busy!==null} onClick={()=>{if(step){move(n=>n-1);fail('');}else close();}}>{step?<><ArrowLeft size={15}/>上一步</>:'取消'}</button>
-        <button type="submit" className="primary" disabled={!files.length||!!problem||busy!==null}>{busy!==null?<LoaderCircle className="spin" size={15}/>:step===2?<FolderOpen size={15}/>:null}
+        <button type="submit" className="primary" disabled={!files.length||!!problem||busy!==null||(step===2&&!available)}>{busy!==null?<LoaderCircle className="spin" size={15}/>:step===2?<FolderOpen size={15}/>:null}
           {step===2?'创建并解析':'下一步'}{step<2&&<ArrowRight size={16}/>}</button></footer>
     </form>
   </Modal>;
-}
-
-const fields=[
-  {name:'max_calls',label:'最大模型调用次数',max:2000},{name:'max_tokens',label:'累计 Token 预算',max:100000000},
-  {name:'max_seconds',label:'最大运行时间（秒）',max:86400},{name:'max_revisions',label:'最大自动修订轮次',max:20}
-];
-
-// 设置只发送白名单字段，密码框在请求结束时清空，连接测试必须由用户显式发起。
-export function Preferences({settings,refresh,notify}:Global){
-  const [form,set]=useState<Row>({});
-  const [busy,setBusy]=useState('');
-  const [test,confirm]=useState(false);
-  const [error,fail]=useState('');
-  const secret=useRef<HTMLInputElement>(null);
-  useEffect(()=>{if(settings)set(settings);},[settings]);
-  async function run(check:boolean){
-    setBusy(check?'test':'save');fail('');confirm(false);
-    try{
-      if(check){
-        const response=await api('/api/settings/test',send('POST'));
-        notify(response.message||'模型连接成功');
-      }else{
-        const body:Row={model:form.model};
-        fields.forEach(f=>body[f.name]=Number(form[f.name]));
-        const key=secret.current?.value.trim();
-        if(key)body.api_key=key;
-        await api('/api/settings',send('PUT',body));refresh();notify('设置已保存到本机');
-      }
-    }catch(e){fail((e as Error).message);}
-    finally{if(secret.current)secret.current.value='';setBusy('');}
-  }
-  return <div className="scroll"><div className="page-width preferences">
-    <div className="page-title"><div><h1>模型设置</h1><p>在本机管理 DeepSeek 连接与研究预算。</p></div></div>
-    <form onSubmit={e=>{e.preventDefault();void run(false);}}>
-      <Panel title="模型连接" icon={<KeyRound size={17}/>} extra={<span className="tag">{settings?.configured?'已配置':'待配置'}</span>}>
-        <label className="field">API Key<input ref={secret} type="password" autoComplete="new-password" placeholder={settings?.configured?'留空保留本机密钥':'输入 DeepSeek API Key'}/>
-          <small>在 Windows 当前用户下加密保存，浏览器不保存凭据。</small></label>
-        <label className="field">科研与问答模型<select value={form.model??'deepseek-flash'} onChange={e=>set({...form,model:e.target.value})}>
-          {['deepseek-flash','deepseek-v4-pro','deepseek-chat','deepseek-reasoner'].map(name=><option key={name}>{name}</option>)}</select></label>
-      </Panel>
-      <Panel title="科研运行预算" icon={<Settings2 size={17}/>}>
-        <div className="grid2">{fields.map(f=><label key={f.name} className="field">{f.label}<input type="number" min={1} max={f.max} required value={form[f.name]??''}
-          onChange={e=>set({...form,[f.name]:e.target.value})}/></label>)}</div>
-        <p className="muted">新任务使用当前预算。已有任务保留累计用量，明确重试时按保存的上限继续。</p>
-      </Panel>
-      <p className="notice"><CircleHelp size={17}/>研序助手默认在本机查证。只有本轮明确选择模型解读才发送必要片段，对话用量单独统计。</p>
-      {error&&<p role="alert" className="problem">{error}</p>}
-      <div className="actions"><button type="button" disabled={!!busy||!settings?.configured} onClick={()=>confirm(true)}>测试已保存连接</button>
-        <button className="primary" disabled={!settings||!!busy}><Check size={16}/>保存设置</button></div>
-    </form>
-    {test&&<Confirm title="测试 DeepSeek 连接" text="将使用本机密钥向 DeepSeek 发送一次测试请求，可能产生少量费用。不会发送研究材料。" action="发送测试请求" close={()=>confirm(false)} submit={()=>void run(true)}/>}
-  </div></div>;
 }

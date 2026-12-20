@@ -137,7 +137,7 @@ export function Workspace(props:Props){
     if(d?.task.readonly||d?.historical)throw new Error('当前内容仅供查看');
     wait(action);
     try{
-      const result=await api((action==='goal'?root:taskApi)+'/'+action,send(action==='goal'?'PUT':'POST',values));
+      const result=await api((action==='goal'?root:taskApi)+'/'+action,send(['goal','budget'].includes(action)?'PUT':'POST',values));
       if(mounted.current)reload();
       return result;
     }finally{if(mounted.current)wait('');}

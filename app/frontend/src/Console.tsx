@@ -2,10 +2,12 @@ import {useEffect, useRef, useState} from 'react';
 import {Activity, Archive, BookOpen, ClipboardList, Files, FileText, GitFork, History, House, Maximize, Menu, Minimize, PanelLeftClose, Plus, RefreshCw, Search, Settings, ShieldCheck, X} from 'lucide-react';
 import {Mark, StatusBadge, time} from './ui';
 import type {Destination, Global, Page, Task} from './ui';
+import {UserRound} from 'lucide-react';
+import {useAccount} from './Accounts';
 
 export const tabs=[['overview','概览',ClipboardList],['report','报告',BookOpen],['materials','材料',Files],['graph','证据图',GitFork],
   ['audit','审计',ShieldCheck],['events','运行',Activity]] as const;
-const locations=[['home','工作台',House],['archive','历史档案',Archive],['settings','模型设置',Settings]] as const;
+const locations=[['home','工作台',House],['archive','历史档案',Archive],['settings','个人中心',UserRound]] as const;
 
 // 5×7 点阵字标。不改变正文、搜索框和读屏软件获取的中文内容。
 function Brand(){
@@ -75,6 +77,7 @@ type Props=Pick<Global,'go'|'route'|'refresh'|'create'|'notify'>&{
   visited:Task[];selected?:Task;expanded:boolean;toggle:()=>void;connected:boolean;offline:boolean;desktop:boolean;menu:boolean;setMenu:(v:boolean)=>void;
 };
 export function Console({route,go,refresh,create,notify,selected,visited,expanded,toggle,offline,connected,desktop,menu,setMenu,backToBrief}:Props){
+  const {user}=useAccount();
   const [full,change]=useState(false);
   const button=useRef<HTMLButtonElement>(null),rail=useRef<HTMLElement>(null);
   useEffect(()=>{
@@ -101,7 +104,7 @@ export function Console({route,go,refresh,create,notify,selected,visited,expande
     <header className="console-head">
       <div className="titlebar">
         <button className="plain brand" aria-label="研序工作台" onClick={home}><Mark size={25}/><Brand/><b>研序</b></button>
-        <small className="release-tag">v2.0</small>
+        <small className="release-tag">v2.1</small>
         <div className="system-tabs">{locations.map(navButton)}</div>
         <div className="machine">{location.host}</div>
         <div className="push"/>
@@ -119,7 +122,7 @@ export function Console({route,go,refresh,create,notify,selected,visited,expande
         <div className="push"/>{backToBrief?<button className="soft return-brief" onClick={()=>go(backToBrief,true)}>返回汇报</button>:<i className="vents" aria-hidden="true"/>}
         <div id="desk-command"/>
         {!route.id&&selectedStudy&&<button className="last-open" onClick={()=>go({id:selectedStudy.id})} title={selectedStudy.title}><History size={16}/>最近研究</button>}
-        <button className="icon" title="模型设置" aria-label="打开模型设置" onClick={()=>go({page:'settings'})}><Settings size={17}/></button>
+        <button className="viewer-link" title={user.name+' · 个人中心'} aria-label="打开个人中心" onClick={()=>go({page:'settings'})}><UserRound size={16}/><span>{user.name}</span></button>
       </div>
     </header>
     {menu&&<button className="scrim" aria-label="关闭导航" onClick={()=>setMenu(false)}/>}

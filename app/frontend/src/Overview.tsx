@@ -32,12 +32,49 @@ export function TaskActions(){
     {d.report_revision&&!d.delivery.delivery_kind&&!active.has(t.status)&&<button disabled={!!busy} onClick={()=>void perform('export')}><FileText size={15}/>生成 Word</button>}
     {!!error&&!action&&<p role="alert" className="problem">{error}</p>}
     {action&&<Confirm title={labels[action]} close={()=>request('')} busy={!!busy} submit={()=>launch&&!settings?.configured?configure():void perform(action)}
-      action={launch&&!settings?.configured?'前往设置':'确认'+labels[action]} text={<div className="review-form">
+      action={launch&&!settings?.configured?'查看平台状态':'确认'+labels[action]} text={<div className="review-form">
         <h3>{t.title}</h3>{launch?<><p>将向 {settings?.model||'DeepSeek'} 发送本任务要求、必要材料片段和研究内容，按模型实际用量计费。</p>
-        <Budget settings={action==='resume'&&t.run_settings?.model?t.run_settings:settings}/>
-        {t.run_id&&<p>沿用原运行和已登记成果，已用 {format(t.usage.tokens)} Token。{action==='retry'?'重试使用当前设置的上限，已用额度不会清零。':''}</p>}
-        {!settings?.configured&&<p className="notice">请先配置模型凭据。当前仍可浏览材料并在本机查证。</p>}</>:<p>取消后将停止本次执行，保留已经登记的研究记录。若稍后还需继续，请使用暂停。</p>}
+        <Budget settings={t.run_settings?.model?t.run_settings:settings}/>
+        <p>个人可用 {format(settings?.available)} Token。{t.run_id?'沿用原运行和已登记成果，已用 '+format(t.usage.tokens)+' Token。':''}</p>
+        {!settings?.configured&&<p className="notice">请联系本机维护者配置平台模型。当前仍可浏览材料并在本机查证。</p>}</>:<p>取消后将停止本次执行，保留已经登记的研究记录。若稍后还需继续，请使用暂停。</p>}
         {error&&<p className="problem">{error}</p>}</div>}/>}
+  </div>;
+}
+
+// 额度增加只更新可用数，继续研究仍需本人确认。预算改动不触发模型请求。
+function ResearchBudget(){
+  const {detail:d,settings,act,notify,busy}=useDesk();
+  const t=d.task;
+  const [value,edit]=useState<string>(),[error,fail]=useState('');
+  const spent=t.usage.tokens+(t.usage.reserved_tokens??0);
+  const cap=t.run_settings?.max_tokens as number|undefined;
+  const available=settings?.available??0;
+  const max=spent+available;
+  const enough=available>=(t.required_tokens||1)&&(cap==null||cap-spent>=(t.required_tokens||1));
+  const limited=t.status==='paused'&&['quota_personal','quota_task'].includes(t.error_type??'');
+  async function update(){
+    try{await act('budget',{max_tokens:Number(value)});edit(undefined);notify('预算已更新，研究状态不变');}
+    catch(e){fail((e as Error).message);}
+  }
+  if(t.readonly||d.historical||!settings)return null;
+  return <div className="research-budget">
+    <div><span>单项预算　<b>{cap==null?'未设置':format(cap)}</b></span>
+      <span>本项已用　<b>{format(t.usage.tokens)}</b></span>
+      <span>个人可用　<b>{format(available)}</b> Token</span>
+      {!active.has(t.status)&&t.status!=='cancelled'&&<button onClick={()=>{fail('');edit(String(Math.min(max,cap??max)));}}><PencilLine size={14}/>调整预算</button>}
+    </div>
+    {limited&&<p className="notice">{enough?'额度已补足，等待你继续研究。':available<(t.required_tokens||1)?'个人余额不足，请联系管理员追加。':'请先提高本项研究的预算上限。'}
+      {!!t.required_tokens&&' 下一次调用需要预留 '+format(t.required_tokens)+' Token。'}</p>}
+    {value!==undefined&&<Modal title="调整单项研究预算" locked={!!busy} close={()=>edit(undefined)}>
+      <form onSubmit={e=>{e.preventDefault();void update();}}><div className="modal-body auth-pile">
+        <p>已用及预留 {format(spent)} Token，个人可用 {format(available)} Token。</p>
+        <label className="field">新的总上限（Token）<input type="number" value={value} onChange={e=>edit(e.target.value)} required min={spent+1} max={max} step={1}/></label>
+        <p>可设置到 {format(max)} Token。保存后不会自动启动研究。</p>
+        {!available&&<p className="problem">余额不足，请先联系管理员。</p>}
+        {error&&<p role="alert" className="problem">{error}</p>}
+      </div><footer className="actions"><button type="button" onClick={()=>edit(undefined)}>取消</button>
+        <button className="primary" disabled={!!busy||!available}>保存预算</button></footer></form>
+    </Modal>}
   </div>;
 }
 
@@ -76,7 +113,8 @@ export function ResearchOverview(){
       {w.delivery_kind&&<a className="button" href={download} download><ArrowDownToLine size={15}/>{review?'下载审阅稿':'下载 Word'}</a>}
       <TaskActions/>
     </div>
-    {(t.error||t.readonly||d.historical)&&<div className={'state-note'+(t.error?' warn':'')}>
+    <ResearchBudget/>
+    {((t.error&&!['quota_personal','quota_task'].includes(t.error_type??''))||t.readonly||d.historical)&&<div className={'state-note'+(t.error?' warn':'')}>
       {t.readonly?<LockKeyhole size={16}/>:<History size={16}/>}
       <div>{t.error&&<p><b>{limited?'预算暂停':t.status==='failed'?'执行失败':'上次停止'}</b>　{t.error}</p>}
       {t.readonly&&<p>{t.origin==='legacy'?'旧版档案 · 仅显示留存的原稿和原文。':'只读回放 · '}{t.archive_label}</p>}

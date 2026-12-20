@@ -1,11 +1,12 @@
 import {StrictMode, useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {CircleCheck,X} from 'lucide-react';
-import {Wait, active, remember, remembered, useData, usePreference} from './ui';
+import {Wait, active, refreshQuota, remember, remembered, useData, usePreference} from './ui';
 import {Console} from './Console';
 import type {Destination, Global, Page, Task} from './ui';
 import {Home} from './Home';
-import {CreateResearch, Preferences} from './Setup';
+import {CreateResearch} from './Setup';
+import {AccountGate, PersonalCenter, useAccount} from './Accounts';
 import {Workspace} from './Workspace';
 import {Briefing} from './PresentationView';
 import './style.css';
@@ -17,6 +18,7 @@ import './console.css';
 import './dashboard.css';
 import './graph.css';
 import './briefing.css';
+import './accounts.css';
 
 const pages:Page[]=['overview','report','materials','graph','audit','events','brief'];
 
@@ -42,6 +44,7 @@ function address(d:Destination){
 
 // 最近打开顺序与真实任务更新时间分开保存，浏览历史不会改动归档。
 function App(){
+  const {quota}=useAccount();
   const [route,setRoute]=useState<Destination>(decodeRoute);
   const returnTo=useRef<Destination|undefined>(undefined);
   const lastBrief=useRef<Destination|undefined>(undefined);
@@ -59,7 +62,7 @@ function App(){
   const config=useData(route.page==='brief'?undefined:'/api/settings',reload);
   const tasks=data?.tasks??[];
   const running=tasks.some(t=>!t.readonly&&active.has(t.status));
-  const refresh=()=>bump(v=>v+1);
+  const refresh=()=>{bump(v=>v+1);refreshQuota();};
 
   useEffect(()=>{
     if(!running)return;
@@ -72,11 +75,11 @@ function App(){
     return ()=>window.removeEventListener('hashchange',change);
   },[]);
   useEffect(()=>{
-    if(!route.id)return;
+    if(!route.id||!tasks.some(t=>t.id===route.id))return;
     const id=route.id;
     const next=[id,...remembered<string[]>('recent',[]).filter(t=>t!==id)].slice(0,30);
     remember('recent',next);setRecent(next);
-  },[route.id]);
+  },[route.id,!!data]);
   useEffect(()=>{if(route.page!=='report')setFocus(false);},[route.page]);
   useEffect(()=>{
     if(!toast)return;
@@ -103,7 +106,7 @@ function App(){
     setRoute(decodeRoute());openMenu(false);
   }
   const createNow=()=>{openMenu(false);create(true);};
-  const common:Global={go,notify,settings:config.data??null,refresh,create:createNow,route};
+  const common:Global={go,notify,settings:config.data?{...config.data,available:quota?.available??0}:null,refresh,create:createNow,route};
   const visited=[...tasks].sort((a,b)=>{
     const rank=(t:Task)=>recent.includes(t.id)?recent.indexOf(t.id):100;
     return rank(a)-rank(b);
@@ -127,7 +130,7 @@ function App(){
     <main className="app-main">
       {error?<Wait error={error} retry={retry}/>:!data?<Wait/>:
         route.id?<Workspace desktop={desktop} key={route.id} {...common} tick={reload} focus={focus} setFocus={setFocus}/>:
-        route.page==='settings'?<Preferences {...common}/>:
+        route.page==='settings'?<PersonalCenter {...common}/>:
         <Home key={route.page} {...common} tasks={tasks} visited={visited} unavailable={data.unavailable} tick={reload+poll}/>}
     </main>
     {creating&&<CreateResearch {...common} close={()=>create(false)}/>}
@@ -135,4 +138,4 @@ function App(){
   </div>;
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App/></StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode><AccountGate><App/></AccountGate></StrictMode>);

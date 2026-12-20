@@ -1,6 +1,6 @@
 import {Fragment, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {ArrowDown, ArrowRight, ArrowUp, BookOpen, Check, ChevronDown, Clock3, Copy, GitFork, History, Library, LoaderCircle, MessageCirclePlus, PencilLine, ShieldCheck, Square, Trash2, X} from 'lucide-react';
-import {Confirm, Mark, Wait, active, api, excerpt, format, locate, relations, send, time, useDesk, versionName} from './ui';
+import {Confirm, Mark, Wait, active, api, excerpt, format, locate, relations, send, time, useDesk, versionName, transfer, refreshQuota} from './ui';
 import type {Row, Target} from './ui';
 
 // 只渲染文字、加粗、代码、列表与表格。模型输出始终作为 React 文本，不执行 HTML 或外部链接。
@@ -242,7 +242,7 @@ export function Chat(){
         session=(await api(root,{method:'POST',signal:ctrl.signal})).id;
         choose(session);
       }
-      const response=await fetch(taskApi+'/chat/stream',{...send('POST',{conversation_id:session,report_revision:d.report_revision,
+      const response=await transfer(taskApi+'/chat/stream',{...send('POST',{conversation_id:session,report_revision:d.report_revision,
         message:text,view:page,use_model:useModel,selection:bound?current:selectionChanged.current?{}:null}),signal:ctrl.signal});
       await readStream(response,event=>{
         if(event.type==='start')generate(event.request_id);
@@ -250,7 +250,7 @@ export function Chat(){
         if(event.type==='delta'){reply={...reply,text:reply.text+event.text};patch();}
         if(event.type==='done'){
           reply={...event.answer,serverId:event.request_id,role:'assistant',status:event.status};patch();count(event.usage);
-          selectionChanged.current=false;
+          selectionChanged.current=false;refreshQuota();
         }
       });
       await getList(ctrl.signal);
@@ -308,8 +308,8 @@ export function Chat(){
         </div>
       </div>
       {model&&<p className="cost-notice">发送即允许 DeepSeek 解读本轮问题、相关正文摘录、至多 4 处材料和最近 2 条同版模型消息，可能计费。快捷问题仍走本机。</p>}
-      {usage&&<details className="chat-usage"><summary>对话用量 {usage.calls}/{usage.max_calls} 次 · {format(usage.tokens)}/{format(usage.max_tokens)} Token</summary>
-        <p>对话单独累计，不占科研预算。{usage.unsettled?'另有 '+usage.unsettled+' 次未结算，暂留 '+format(usage.reserved)+' Token。':''}</p></details>}
+      {usage&&<details className="chat-usage"><summary>对话用量 {usage.calls} 次 · {format(usage.tokens)} Token</summary>
+        <p>模型解读与研究共用个人额度，本地查证不扣额度。{usage.unsettled?'另有 '+usage.unsettled+' 次未结算，暂留 '+format(usage.reserved)+' Token。':''}</p></details>}
     </div>
     {clearing&&<Confirm title="清空当前对话" text="将删除这次会话中的提问与回答。研究任务、报告、审阅记录及已用额度都会保留。" action="确认清空" close={()=>confirm(false)} submit={()=>void erase()}/>}
   </div>;
